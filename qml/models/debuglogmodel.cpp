@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <utility>
 
+#include <QFile>
 #include <QFileInfo>
 #include <QTimer>
 
@@ -75,6 +76,35 @@ QHash<int, QByteArray> DebugLogModel::roleNames() const
         {IsErrorRole,   "isError"},
         {IsWarningRole, "isWarning"},
     };
+}
+
+QString DebugLogModel::recentLogText(int max_lines) const
+{
+    if (!m_log_to_file || m_log_path.empty() || max_lines <= 0) return {};
+
+    QFile file{QString::fromStdString(fs::PathToString(m_log_path))};
+    if (!file.open(QIODevice::ReadOnly)) return {};
+
+    constexpr qint64 kMaxTailBytes{64 * 1024};
+    const bool truncated = file.size() > kMaxTailBytes;
+    if (truncated && !file.seek(file.size() - kMaxTailBytes)) return {};
+
+    QString text = QString::fromUtf8(file.readAll());
+    if (truncated) {
+        const qsizetype first_newline = text.indexOf(QLatin1Char('\n'));
+        if (first_newline >= 0) {
+            text = text.mid(first_newline + 1);
+        }
+    }
+
+    QStringList lines = text.split(QLatin1Char('\n'));
+    if (!lines.isEmpty() && lines.last().isEmpty()) {
+        lines.removeLast();
+    }
+    if (lines.size() > max_lines) {
+        lines = lines.mid(lines.size() - max_lines);
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 void DebugLogModel::setLoadLimit(int limit)

@@ -153,6 +153,7 @@ private Q_SLOTS:
     void requestShutdownEmitsOnlyOnce();
     void initializationFailureRequestsShutdownWhenCoreWasInterrupted();
     void initializationFailureWithoutCoreInterruptOnlySetsErrorState();
+    void prunedIndexStartupErrorExposesRecoveryActions();
     void initializationSuccessDuringCoreShutdownSkipsReadyState();
     void shutdownUnsubscribesCoreSignalsBeforeDrained();
     void nodeNotificationHandlersUpdateModelThroughQueuedSignals();
@@ -2693,6 +2694,53 @@ void NodeModelTests::networkActionClearsPendingWhenSessionRejects()
     failing_model.beginShutdown();
     failing_executor.drainWithGui();
     QVERIFY(failing_model.networkActionError().isEmpty());
+}
+
+void NodeModelTests::prunedIndexStartupErrorExposesRecoveryActions()
+{
+    MockNode node;
+    MempoolState mempool;
+    ConfigureNodeModelDefaults(node);
+    ConfigureMempoolGetters(node, mempool);
+    ManualExecutor executor;
+    NodeSession session{executor, node};
+    NodeModel model{session, false};
+    const auto drain = qScopeGuard([&] {
+        model.beginShutdown();
+        session.close();
+        executor.drainWithGui();
+    });
+
+    int disable_calls{0};
+    int reindex_calls{0};
+    model.setPrunedIndexRecoveryHandlers(
+        [&] { ++disable_calls; return true; },
+        [&] { ++reindex_calls; return true; },
+        /*can_disable_block_filter_index=*/true);
+
+    QSignalSpy shutdown_spy{&model, &NodeModel::requestedShutdown};
+    model.setStartupError(QStringLiteral("basic block filter index best block of the index goes beyond pruned data (including undo data). Please disable the index or reindex (which will download the whole blockchain again)"));
+    QVERIFY(model.canReindexToRecover());
+    QVERIFY(model.canDisableBlockFilterIndexToRecover());
+
+    // CLI-locked blockfilterindex hides disable option while keeping reindex.
+    model.setPrunedIndexRecoveryHandlers(
+        [&] { ++disable_calls; return true; },
+        [&] { ++reindex_calls; return true; },
+        /*can_disable_block_filter_index=*/false);
+    QVERIFY(model.canReindexToRecover());
+    QVERIFY(!model.canDisableBlockFilterIndexToRecover());
+
+    model.setPrunedIndexRecoveryHandlers(
+        [&] { ++disable_calls; return true; },
+        [&] { ++reindex_calls; return true; },
+        /*can_disable_block_filter_index=*/true);
+    model.disableBlockFilterIndexAndShutdown();
+    QCOMPARE(disable_calls, 1);
+    QCOMPARE(shutdown_spy.count(), 1);
+
+    model.scheduleReindexAndShutdown();
+    QCOMPARE(reindex_calls, 1);
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

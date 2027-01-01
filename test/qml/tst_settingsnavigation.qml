@@ -1732,8 +1732,14 @@ TestCase {
 
     function test_storageSettingsTogglesCompactBlockFilters() {
         const entry = optionsModel.coreSettings.entry("blockfilterindex")
+        const pruneEntry = optionsModel.coreSettings.entry("prune")
         const previous = entry.enabled
+        const previousPrune = pruneEntry.enabled
+        const previousPendingReindex = optionsModel.pendingReindex
+        const previousDirty = optionsModel.storageSettingsDirty
         entry.enabled = false
+        pruneEntry.enabled = true
+        optionsModel.pendingReindex = false
         try {
             const view = createTemporaryObject(settingsViewComponent, settingsWindow.contentItem,
                 { "wallet": testWalletModel })
@@ -1746,11 +1752,40 @@ TestCase {
             compare(toggle.checked, false)
             verify(row.supportingText.indexOf("reindexing") !== -1)
 
+            // Enabling while pruned opens confirmation popup; Cancel keeps it off.
             toggle.toggle()
             toggle.toggled()
+            const popup = findChild(settingsWindow.contentItem, "enableBlockFilterConfirmationPopup")
+            verify(popup !== null)
+            tryCompare(popup, "opened", true)
+            compare(entry.enabled, false)
+            findChild(popup.contentItem, "enableBlockFilterCancel").clicked()
+            tryCompare(popup, "visible", false)
+            compare(entry.enabled, false)
+            compare(toggle.checked, false)
+
+            // Enable turns it on without scheduling reindex.
+            toggle.toggle()
+            toggle.toggled()
+            tryCompare(popup, "opened", true)
+            findChild(popup.contentItem, "enableBlockFilterConfirm").clicked()
+            tryCompare(popup, "visible", false)
             compare(entry.enabled, true)
             compare(toggle.checked, true)
+            compare(optionsModel.pendingReindex, false)
             compare(row.supportingText, "")
+
+            // Turning back off works immediately; Enable & reindex schedules reindex.
+            toggle.toggle()
+            toggle.toggled()
+            compare(entry.enabled, false)
+            toggle.toggle()
+            toggle.toggled()
+            tryCompare(popup, "opened", true)
+            findChild(popup.contentItem, "enableBlockFilterReindexConfirm").clicked()
+            tryCompare(popup, "visible", false)
+            compare(entry.enabled, true)
+            compare(optionsModel.pendingReindex, true)
 
             optionsModel.setCoreSettingStatusForTest("blockfilterindex", false, "command_line",
                 "Set by command line (-blockfilterindex).", false)
@@ -1759,6 +1794,9 @@ TestCase {
         } finally {
             optionsModel.clearCoreSettingStatusesForTest()
             entry.enabled = previous
+            pruneEntry.enabled = previousPrune
+            optionsModel.pendingReindex = previousPendingReindex
+            optionsModel.storageSettingsDirty = previousDirty
         }
     }
 }

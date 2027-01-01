@@ -59,6 +59,8 @@ class NodeModel : public QObject
     Q_PROPERTY(bool faulted READ errorState WRITE setErrorState NOTIFY errorStateChanged)
     Q_PROPERTY(QString startupError READ startupError NOTIFY startupErrorChanged)
     Q_PROPERTY(bool fatalException READ fatalException NOTIFY fatalExceptionChanged)
+    Q_PROPERTY(bool canReindexToRecover READ canReindexToRecover NOTIFY startupErrorChanged)
+    Q_PROPERTY(bool canDisableBlockFilterIndexToRecover READ canDisableBlockFilterIndexToRecover NOTIFY startupErrorChanged)
     Q_PROPERTY(QString warnings READ warnings NOTIFY warningsChanged)
     Q_PROPERTY(QStringList warningList READ warningList NOTIFY warningsChanged)
     Q_PROPERTY(bool hasWarnings READ hasWarnings NOTIFY warningsChanged)
@@ -117,6 +119,11 @@ public:
     void setErrorState(bool new_error);
     QString startupError() const { return m_startup_error; }
     bool fatalException() const { return m_fatal_exception; }
+    bool canReindexToRecover() const;
+    bool canDisableBlockFilterIndexToRecover() const;
+    void setPrunedIndexRecoveryHandlers(std::function<bool()> disable_block_filter_index,
+                                        std::function<bool()> schedule_reindex,
+                                        bool can_disable_block_filter_index);
     void setStartupError(const QString& error);
     void addStartupWarnings(const QStringList& warnings);
     QString warnings() const { return m_warnings; }
@@ -135,6 +142,8 @@ public:
 
     Q_INVOKABLE void startNodeInitializionThread();
     Q_INVOKABLE void requestShutdown();
+    Q_INVOKABLE void disableBlockFilterIndexAndShutdown();
+    Q_INVOKABLE void scheduleReindexAndShutdown();
 
     Q_INVOKABLE bool validateProxyAddress(QString addr_port);
     Q_INVOKABLE QString defaultProxyAddress();
@@ -275,6 +284,10 @@ private:
     bool m_initialization_requested{false};
     bool m_shutdown_requested{false};
     bool m_fatal_exception{false};
+    std::function<bool()> m_disable_block_filter_index_handler;
+    std::function<bool()> m_schedule_reindex_handler;
+    bool m_can_disable_block_filter_index{false};
+    bool isPrunedIndexStartupError() const;
     RuntimeNotification m_runtime_notification;
     bool m_runtime_dialogs_enabled{false};
     bool m_startup_failure_dialog_shown{false};

@@ -78,6 +78,7 @@ class OptionsQmlModel : public QObject
     Q_PROPERTY(bool walletSettingsDirty READ walletSettingsDirty NOTIFY walletSettingsDirtyChanged)
     Q_PROPERTY(bool connectionSettingsDirty READ connectionSettingsDirty NOTIFY connectionSettingsDirtyChanged)
     Q_PROPERTY(bool storageSettingsDirty READ storageSettingsDirty NOTIFY storageSettingsDirtyChanged)
+    Q_PROPERTY(bool pendingReindex READ pendingReindex NOTIFY pendingReindexChanged)
     Q_PROPERTY(bool developerSettingsDirty READ developerSettingsDirty NOTIFY developerSettingsDirtyChanged)
     Q_PROPERTY(bool mempoolSettingsDirty READ mempoolSettingsDirty NOTIFY mempoolSettingsDirtyChanged)
     Q_PROPERTY(bool restartRequired READ restartRequired NOTIFY restartRequiredChanged)
@@ -130,6 +131,8 @@ public:
     Q_INVOKABLE QString commitPruneSizeGB(const QString& text, const QString& locale_name);
     bool blockFilterIndex() const { return m_core_settings.values().block_filter_index; }
     void setBlockFilterIndex(bool enabled);
+    bool pendingReindex() const { return m_pending_reindex; }
+    Q_INVOKABLE void scheduleReindexOnRestart();
     int scriptThreads() const { return m_script_threads; }
     void setScriptThreads(int new_script_threads);
     Q_INVOKABLE QString commitScriptThreads(const QString& text, const QString& locale_name);
@@ -229,6 +232,7 @@ Q_SIGNALS:
     void walletSettingsDirtyChanged();
     void connectionSettingsDirtyChanged();
     void storageSettingsDirtyChanged();
+    void pendingReindexChanged();
     void developerSettingsDirtyChanged();
     void mempoolSettingsDirtyChanged();
     void restartRequiredChanged();
@@ -264,6 +268,7 @@ private:
     void setError(const QString& error);
     bool m_ready{false};
     bool m_pending{false};
+    bool m_pending_reindex{false};
     int m_pending_commands{0};
     quint64 m_command_revision{0};
     quint64 m_preference_revision{0};

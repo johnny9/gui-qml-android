@@ -13,6 +13,7 @@
 #include <qml/core_settings.h>
 #include <qml/datadir.h>
 #include <qml/guiconstants.h>
+#include <qml/models/settings_keys.h>
 #include <univalue.h>
 
 #include <algorithm>
@@ -247,7 +248,8 @@ OptionsQmlModel::Sections OptionsQmlModel::dirtySections(const QmlCoreSettings::
     dirty.setFlag(Section::Connection, values.listen != initial.listen || values.server != initial.server);
     dirty.setFlag(Section::Storage, values.prune != initial.prune ||
         (values.prune && (values.prune_size_gb != initial.prune_size_gb || values.prune_target_mib != initial.prune_target_mib)) ||
-        values.block_filter_index != initial.block_filter_index);
+        values.block_filter_index != initial.block_filter_index ||
+        m_pending_reindex);
     dirty.setFlag(Section::Proxy, values.proxy_enabled != initial.proxy_enabled ||
         (values.proxy_enabled && values.proxy_address != initial.proxy_address) ||
         values.tor_enabled != initial.tor_enabled || (values.tor_enabled && values.tor_address != initial.tor_address));
@@ -397,6 +399,31 @@ QString OptionsQmlModel::commitPruneSizeGB(const QString& text, const QString& l
 void OptionsQmlModel::setBlockFilterIndex(bool enabled)
 {
     m_core_settings.changeBlockFilterIndex(enabled);
+    if (!enabled && m_pending_reindex) {
+        const auto before = dirtySections();
+        m_pending_reindex = false;
+        Q_EMIT pendingReindexChanged();
+        emitDirtySignals(before);
+        m_preferences.post([](QSettings& settings) {
+            settings.remove(QString::fromUtf8(SettingsKeys::PENDING_REINDEX));
+            settings.sync();
+        });
+    }
+}
+
+void OptionsQmlModel::scheduleReindexOnRestart()
+{
+    if (!m_ready || m_stopping) return;
+    if (!m_pending_reindex) {
+        const auto before = dirtySections();
+        m_pending_reindex = true;
+        Q_EMIT pendingReindexChanged();
+        emitDirtySignals(before);
+    }
+    m_preferences.post([](QSettings& settings) {
+        settings.setValue(QString::fromUtf8(SettingsKeys::PENDING_REINDEX), true);
+        settings.sync();
+    });
 }
 
 void OptionsQmlModel::setScriptThreads(int new_script_threads)

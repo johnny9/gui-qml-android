@@ -896,7 +896,24 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
         }
         // GUI programs should not print to the console unnecessarily.
         gArgs.SoftSetBoolArg("-printtoconsole", false);
+        bool consume_pending_reindex{false};
+        const auto check_pending_reindex = [&] {
+            QSettings reindex_settings;
+            if (reindex_settings.value(QString::fromUtf8(SettingsKeys::PENDING_REINDEX), false).toBool()) {
+                reindex_settings.remove(QString::fromUtf8(SettingsKeys::PENDING_REINDEX));
+                reindex_settings.sync();
+                consume_pending_reindex = true;
+            }
+        };
+        if (QThread::currentThread() == app.thread()) check_pending_reindex();
+        else QMetaObject::invokeMethod(&app, check_pending_reindex, Qt::BlockingQueuedConnection);
+        if (consume_pending_reindex && !gArgs.IsArgSet("-reindex")) {
+            gArgs.ForceSetArg("-reindex", "1");
+        }
         InitLogging(gArgs);
+        if (consume_pending_reindex) {
+            LogInfo("Applying one-shot GUI reindex request.");
+        }
         InitParameterInteraction(gArgs);
         // Screen and style information belongs to the GUI thread.
         if (QThread::currentThread() == app.thread()) {
@@ -975,6 +992,29 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
 
     constexpr bool backend_ready{false};
     NodeModel node_model{node_session, backend_ready};
+    node_model.setPrunedIndexRecoveryHandlers(
+        [] {
+            const bool saved = QmlCoreSettings::PersistSettings(
+                gArgs,
+                {QStringLiteral("blockfilterindex")},
+                [] {
+                    return QmlCoreSettings::WriteCoreSettingOverride(
+                        gArgs,
+                        QStringLiteral("blockfilterindex"),
+                        QmlCoreSettings::BlockFilterIndexSetting(false));
+                });
+            QSettings reindex_settings;
+            reindex_settings.remove(QString::fromUtf8(SettingsKeys::PENDING_REINDEX));
+            reindex_settings.sync();
+            return saved;
+        },
+        [] {
+            QSettings reindex_settings;
+            reindex_settings.setValue(QString::fromUtf8(SettingsKeys::PENDING_REINDEX), true);
+            reindex_settings.sync();
+            return reindex_settings.status() == QSettings::NoError;
+        },
+        QmlCoreSettings::CanEditCoreSetting(gArgs, QStringLiteral("blockfilterindex")));
     node_model.addStartupWarnings(startup_warnings);
     auto block_clock_history{std::make_shared<BlockClockHistory>()};
     QmlInitExecutor init_executor{node_session, *node, [history = block_clock_history, node = node.get(), chain = chain.get()] {

@@ -170,6 +170,14 @@ SettingsPage {
                 dim: false
 
                 ContextMenuButton {
+                    objectName: "debugLogCopyRecentButton"
+                    enabled: ApplicationModels.debugLogModel.logAvailable
+                    text: qsTr("Copy recent log")
+                    iconSource: "qrc:/icons/copy.svg"
+                    onTriggered: Clipboard.setText(ApplicationModels.debugLogModel.recentLogText(200))
+                }
+
+                ContextMenuButton {
                     objectName: "debugLogOpenFileButton"
                     // Nothing to hand to another application while the log cannot
                     // be read.

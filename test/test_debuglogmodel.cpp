@@ -92,6 +92,7 @@ private Q_SLOTS:
     void coalescedRefresh_preservesFullReloadPriority();
     void stopDuringMultiChunkRead_observesCancellationSkipsRemainingChunksAndDeliversNoResult();
     void destroyDuringMultiChunkRead_cancelsWorkerSkipsRemainingChunksAndDoesNotCrash();
+    void recentLogText_returnsTailWhileInactiveAndRespectsFileLogging();
 
 private: // NOLINT(readability-redundant-access-specifiers)
     FakeUrlOpener m_url_opener;
@@ -1141,6 +1142,27 @@ void DebugLogModelTests::destroyDuringMultiChunkRead_cancelsWorkerSkipsRemaining
 
     QVERIFY(gate->observed_cancelled.load(std::memory_order_acquire));
     QCOMPARE(gate->chunks_read.load(std::memory_order_acquire), 1);
+}
+
+void DebugLogModelTests::recentLogText_returnsTailWhileInactiveAndRespectsFileLogging()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("debug.log"));
+    QVERIFY(WriteBytes(path, NumberedRecords(0, 10)));
+
+    ManualExecutor executor;
+    DebugLogModel model(executor, fs::PathFromString(path.toStdString()), m_url_opener, /*log_to_file=*/true);
+    QVERIFY(!model.active());
+    const QString tail = model.recentLogText(3);
+    const QStringList lines = tail.split(QLatin1Char('\n'));
+    QCOMPARE(lines.size(), 3);
+    QVERIFY(lines.at(0).contains(QStringLiteral("line 7")));
+    QVERIFY(lines.at(1).contains(QStringLiteral("line 8")));
+    QVERIFY(lines.at(2).contains(QStringLiteral("line 9")));
+
+    DebugLogModel disabled_model(executor, fs::PathFromString(path.toStdString()), m_url_opener, /*log_to_file=*/false);
+    QVERIFY(disabled_model.recentLogText(5).isEmpty());
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

@@ -4833,6 +4833,7 @@ class MockOptionsModel : public QObject
     Q_PROPERTY(QStringList availableLanguages READ availableLanguages CONSTANT)
     Q_PROPERTY(bool connectionSettingsDirty MEMBER m_connection_settings_dirty NOTIFY connectionSettingsDirtyChanged)
     Q_PROPERTY(bool storageSettingsDirty MEMBER m_storage_settings_dirty NOTIFY storageSettingsDirtyChanged)
+    Q_PROPERTY(bool pendingReindex MEMBER m_pending_reindex NOTIFY pendingReindexChanged)
     Q_PROPERTY(bool developerSettingsDirty MEMBER m_developer_settings_dirty NOTIFY developerSettingsDirtyChanged)
     Q_PROPERTY(bool mempoolSettingsDirty MEMBER m_mempool_settings_dirty NOTIFY mempoolSettingsDirtyChanged)
     Q_PROPERTY(bool proxySettingsDirty MEMBER m_proxy_settings_dirty NOTIFY proxySettingsDirtyChanged)
@@ -4909,6 +4910,7 @@ public:
     QString m_custom_data_dir{QStringLiteral("/tmp/bitcoin-custom")};
     bool m_connection_settings_dirty{false};
     bool m_storage_settings_dirty{false};
+    bool m_pending_reindex{false};
     bool m_developer_settings_dirty{false};
     bool m_mempool_settings_dirty{false};
     bool m_proxy_settings_dirty{false};
@@ -5058,6 +5060,17 @@ public:
     void setPruneSizeGB(int value) { m_core_settings.setPruneSizeGB(value); }
     bool blockFilterIndex() const { return m_core_settings.blockFilterIndex(); }
     void setBlockFilterIndex(bool value) { m_core_settings.setBlockFilterIndex(value); }
+    Q_INVOKABLE void scheduleReindexOnRestart()
+    {
+        if (!m_pending_reindex) {
+            m_pending_reindex = true;
+            Q_EMIT pendingReindexChanged();
+        }
+        if (!m_storage_settings_dirty) {
+            m_storage_settings_dirty = true;
+            Q_EMIT storageSettingsDirtyChanged();
+        }
+    }
     int prunedStorageRequiredGB() const { return pruneSizeGB() + m_assumed_chainstate_size + (blockFilterIndex() ? m_assumed_block_filter_index_size : 0); }
     int selectedStorageRequiredGB() const { return m_existing_profile ? storageMinimumRequiredGB() : (prune() ? prunedStorageRequiredGB() : fullStorageRequiredGB()); }
     bool storageEnoughForSelected() const { return m_storage_available_gb >= selectedStorageRequiredGB(); }
@@ -5278,6 +5291,7 @@ Q_SIGNALS:
     void languageChanged();
     void connectionSettingsDirtyChanged();
     void storageSettingsDirtyChanged();
+    void pendingReindexChanged();
     void developerSettingsDirtyChanged();
     void mempoolSettingsDirtyChanged();
     void proxySettingsDirtyChanged();
@@ -5351,6 +5365,10 @@ class MockNodeModel : public QObject
     Q_PROPERTY(bool faulted MEMBER m_faulted NOTIFY faultedChanged)
     Q_PROPERTY(QString startupError MEMBER m_startup_error NOTIFY startupErrorChanged)
     Q_PROPERTY(bool fatalException MEMBER m_fatal_exception NOTIFY fatalExceptionChanged)
+    Q_PROPERTY(bool canReindexToRecover READ canReindexToRecover NOTIFY startupErrorChanged)
+    Q_PROPERTY(bool canDisableBlockFilterIndexToRecover READ canDisableBlockFilterIndexToRecover NOTIFY startupErrorChanged)
+    Q_PROPERTY(int disableBlockFilterRecoveryCalls MEMBER m_disable_block_filter_recovery_calls NOTIFY recoveryCallsChanged)
+    Q_PROPERTY(int scheduleReindexRecoveryCalls MEMBER m_schedule_reindex_recovery_calls NOTIFY recoveryCallsChanged)
     Q_PROPERTY(QString warnings MEMBER m_warnings NOTIFY warningsChanged)
     Q_PROPERTY(QStringList warningList MEMBER m_warning_list NOTIFY warningsChanged)
     Q_PROPERTY(bool hasWarnings READ hasWarnings NOTIFY warningsChanged)
@@ -5401,6 +5419,8 @@ public:
     double m_header_sync_progress{0.0};
     bool m_faulted{false};
     QString m_startup_error;
+    int m_disable_block_filter_recovery_calls{0};
+    int m_schedule_reindex_recovery_calls{0};
     bool m_fatal_exception{false};
     QString m_warnings;
     QStringList m_warning_list;
@@ -5496,8 +5516,45 @@ public:
     {
         m_startup_error = error;
         m_faulted = !error.isEmpty();
+        if (error.isEmpty()) {
+            m_disable_block_filter_recovery_calls = 0;
+            m_schedule_reindex_recovery_calls = 0;
+            Q_EMIT recoveryCallsChanged();
+        }
         Q_EMIT startupErrorChanged();
         Q_EMIT faultedChanged();
+    }
+    bool canReindexToRecover() const
+    {
+        return !m_fatal_exception &&
+               m_startup_error.contains(QStringLiteral("goes beyond pruned data"), Qt::CaseInsensitive);
+    }
+    bool canDisableBlockFilterIndexToRecover() const
+    {
+        return canReindexToRecover() &&
+               m_startup_error.contains(QStringLiteral("block filter index"), Qt::CaseInsensitive);
+    }
+    Q_INVOKABLE void disableBlockFilterIndexAndShutdown()
+    {
+        if (canDisableBlockFilterIndexToRecover()) {
+            ++m_disable_block_filter_recovery_calls;
+            Q_EMIT recoveryCallsChanged();
+        }
+        requestShutdown();
+    }
+    Q_INVOKABLE void scheduleReindexAndShutdown()
+    {
+        if (canReindexToRecover()) {
+            ++m_schedule_reindex_recovery_calls;
+            Q_EMIT recoveryCallsChanged();
+        }
+        requestShutdown();
+    }
+    Q_INVOKABLE void resetRecoveryTestState()
+    {
+        m_disable_block_filter_recovery_calls = 0;
+        m_schedule_reindex_recovery_calls = 0;
+        Q_EMIT recoveryCallsChanged();
     }
     Q_INVOKABLE void resetMempoolInfoPollingTestState()
     {
@@ -5564,6 +5621,7 @@ Q_SIGNALS:
     void mempoolInformationAvailableChanged();
     void peerActionStateChanged();
     void peerActionCallsChanged();
+    void recoveryCallsChanged();
 };
 
 class MockPeerTableModel : public QObject
@@ -7030,6 +7088,7 @@ class MockDebugLogModel : public QAbstractListModel
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(int loadMoreCalls READ loadMoreCalls NOTIFY loadMoreCallsChanged)
     Q_PROPERTY(int openLogFileCalls READ openLogFileCalls NOTIFY openLogFileCallsChanged)
+    Q_PROPERTY(QString recentLogTextForTest MEMBER m_recent_log_text NOTIFY recentLogTextChanged)
 
 public:
     enum Role {
@@ -7112,6 +7171,11 @@ public:
     int openLogFileCalls() const { return m_open_log_file_calls; }
 
     Q_INVOKABLE void refresh(bool = false) {}
+    Q_INVOKABLE QString recentLogText(int max_lines = 200) const
+    {
+        if (!m_file_logging_enabled || max_lines <= 0) return {};
+        return m_recent_log_text;
+    }
     Q_INVOKABLE void loadMore()
     {
         ++m_load_more_calls;
@@ -7296,6 +7360,7 @@ Q_SIGNALS:
     void countChanged();
     void loadMoreCallsChanged();
     void openLogFileCallsChanged();
+    void recentLogTextChanged();
 
 private:
     struct Row {
@@ -7322,6 +7387,7 @@ private:
     QList<Row> m_rows;
     int m_load_more_calls{0};
     int m_open_log_file_calls{0};
+    QString m_recent_log_text{QStringLiteral("2026-01-01T00:00:00Z Error: test log line")};
     int m_next_new_row{0};
     int m_next_old_row{0};
     QString m_open_error;

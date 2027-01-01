@@ -57,6 +57,7 @@ class OnboardingOptionsModel : public QObject
     Q_PROPERTY(bool canFinish READ canFinish NOTIFY canFinishChanged)
     Q_PROPERTY(bool connectionSettingsDirty READ dirtyState CONSTANT)
     Q_PROPERTY(bool storageSettingsDirty READ dirtyState CONSTANT)
+    Q_PROPERTY(bool pendingReindex READ dirtyState CONSTANT)
     Q_PROPERTY(bool proxySettingsDirty READ dirtyState CONSTANT)
     Q_PROPERTY(int assumedBlockchainSize READ assumedBlockchainSize NOTIFY assumedSizesChanged)
     Q_PROPERTY(int assumedChainstateSize READ assumedChainstateSize NOTIFY assumedSizesChanged)

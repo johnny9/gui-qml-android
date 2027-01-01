@@ -533,6 +533,53 @@ void NodeModel::setStartupError(const QString& error)
     }
 }
 
+bool NodeModel::isPrunedIndexStartupError() const
+{
+    return !m_fatal_exception &&
+           m_startup_error.contains(QStringLiteral("goes beyond pruned data"), Qt::CaseInsensitive);
+}
+
+bool NodeModel::canReindexToRecover() const
+{
+    return isPrunedIndexStartupError() && static_cast<bool>(m_schedule_reindex_handler);
+}
+
+bool NodeModel::canDisableBlockFilterIndexToRecover() const
+{
+    return isPrunedIndexStartupError() &&
+           m_can_disable_block_filter_index &&
+           static_cast<bool>(m_disable_block_filter_index_handler) &&
+           m_startup_error.contains(QStringLiteral("block filter index"), Qt::CaseInsensitive);
+}
+
+void NodeModel::setPrunedIndexRecoveryHandlers(std::function<bool()> disable_block_filter_index,
+                                               std::function<bool()> schedule_reindex,
+                                               bool can_disable_block_filter_index)
+{
+    m_disable_block_filter_index_handler = std::move(disable_block_filter_index);
+    m_schedule_reindex_handler = std::move(schedule_reindex);
+    m_can_disable_block_filter_index = can_disable_block_filter_index;
+    if (!m_startup_error.isEmpty()) {
+        Q_EMIT startupErrorChanged();
+    }
+}
+
+void NodeModel::disableBlockFilterIndexAndShutdown()
+{
+    if (canDisableBlockFilterIndexToRecover()) {
+        m_disable_block_filter_index_handler();
+    }
+    requestShutdown();
+}
+
+void NodeModel::scheduleReindexAndShutdown()
+{
+    if (canReindexToRecover()) {
+        m_schedule_reindex_handler();
+    }
+    requestShutdown();
+}
+
 void NodeModel::addStartupWarnings(const QStringList& warnings)
 {
     for (const QString& warning : warnings) {

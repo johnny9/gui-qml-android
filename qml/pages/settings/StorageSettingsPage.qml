@@ -88,6 +88,7 @@ SettingsPage {
         }
 
         SwitchRow {
+            id: blockFilterIndexRow
             Layout.fillWidth: true
             objectName: "blockFilterIndexRow"
             title: qsTr("Compact block filters")
@@ -103,7 +104,14 @@ SettingsPage {
             switchObjectName: "blockFilterIndexSwitch"
             checked: root.blockFilterIndexSetting.enabled
             showDivider: false
-            onToggled: root.blockFilterIndexSetting.enabled = checked
+            onToggled: {
+                if (checked && !root.onboarding && root.pruneSetting.enabled && !root.blockFilterIndexSetting.enabled) {
+                    checked = Qt.binding(function() { return root.blockFilterIndexSetting.enabled })
+                    enableBlockFilterConfirmationPopup.open()
+                } else {
+                    root.blockFilterIndexSetting.enabled = checked
+                }
+            }
         }
     }
 
@@ -170,7 +178,41 @@ SettingsPage {
         shown: !root.onboarding && root.settingsModel.storageSettingsDirty
         Layout.fillWidth: true
         Layout.maximumWidth: root.contentLayout.width
-        text: qsTr("Restart the application for these changes to take effect.")
+        text: !root.onboarding && root.settingsModel.pendingReindex
+            ? qsTr("Restart the application to reindex and apply these changes.")
+            : qsTr("Restart the application for these changes to take effect.")
+    }
+
+    AlertPopup {
+        id: enableBlockFilterConfirmationPopup
+        objectName: "enableBlockFilterConfirmationPopup"
+        parent: Overlay.overlay
+        confirmOnReturn: false
+        title: qsTr("Enable compact block filters?")
+        message: qsTr("If older blocks have already been pruned, building compact block filters requires reindexing and downloading the blockchain again after restarting.")
+
+        AlertAction {
+            text: qsTr("Cancel")
+            role: AlertAction.Cancel
+            buttonObjectName: "enableBlockFilterCancel"
+        }
+
+        AlertAction {
+            text: qsTr("Enable")
+            role: AlertAction.Normal
+            buttonObjectName: "enableBlockFilterConfirm"
+            onTriggered: root.blockFilterIndexSetting.enabled = true
+        }
+
+        AlertAction {
+            text: qsTr("Enable & reindex")
+            role: AlertAction.Destructive
+            buttonObjectName: "enableBlockFilterReindexConfirm"
+            onTriggered: {
+                root.blockFilterIndexSetting.enabled = true
+                root.settingsModel.scheduleReindexOnRestart()
+            }
+        }
     }
 
     AlertPopup {

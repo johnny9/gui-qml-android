@@ -112,6 +112,7 @@ public:
     Q_INVOKABLE void refresh(bool full_load = false);
     Q_INVOKABLE void loadMore();
     Q_INVOKABLE bool openLogFile();
+    Q_INVOKABLE QString recentLogText(int max_lines = 200) const;
     //! Clear the external-open error. Called when re-entering the page so a
     //! stale openLogFile() failure does not persist across navigation; the
     //! banner reflects the last open attempt, not the log content.

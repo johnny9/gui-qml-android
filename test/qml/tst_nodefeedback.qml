@@ -6,6 +6,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Window 2.15
 import QtTest 1.2
+import org.bitcoincore.qt 1.0
 import "../../qml/components"
 import "../../qml/controls"
 import "../../qml/pages/node"
@@ -417,11 +418,58 @@ TestCase {
         tryCompare(popup.contentItem, "activeFocus", true)
         keyClick(Qt.Key_Escape)
         compare(popup.opened, true)
+        compare(findChild(popup.contentItem, "nodeFatalDisableBlockFilterButton"), null)
+        compare(findChild(popup.contentItem, "nodeFatalReindexButton"), null)
+
+        const viewLogButton = findChild(popup.contentItem, "nodeFatalViewDebugLogButton")
+        const copyLogButton = findChild(popup.contentItem, "nodeFatalCopyDebugLogButton")
+        verify(viewLogButton !== null)
+        verify(copyLogButton !== null)
+        waitForRendering(popup.contentItem, 1000)
+
+        copyLogButton.clicked()
+        compare(Clipboard.text(), testDebugLogModel.recentLogText(200))
+        compare(popup.debugLogCopied, true)
+
+        viewLogButton.clicked()
+        const logPopup = findChild(testWindow.contentItem, "nodeFatalDebugLogPopup")
+        verify(logPopup !== null)
+        tryCompare(logPopup, "opened", true)
+        const logText = findChild(logPopup.contentItem, "nodeFatalDebugLogText")
+        verify(logText !== null)
+        compare(logText.text, testDebugLogModel.recentLogText(200))
+        findChild(logPopup.contentItem, "nodeFatalDebugLogCloseButton").clicked()
+        tryCompare(logPopup, "visible", false)
+
         const button = findChild(popup.contentItem, "nodeFatalShutdownButton")
         verify(button !== null)
         waitForRendering(popup.contentItem, 1000)
         mouseClick(button)
         compare(shutdownSpy.count, 1)
+    }
+
+    function test_fatal_popup_shows_pruned_index_recovery_actions() {
+        const popup = createTemporaryObject(fatalPopupComponent, testWindow.contentItem)
+        verify(popup !== null)
+        const msg = "basic block filter index best block of the index goes beyond pruned data (including undo data). Please disable the index or reindex (which will download the whole blockchain again)"
+
+        nodeModel.setStartupErrorForTest("")
+        nodeModel.resetRecoveryTestState()
+        nodeModel.setStartupErrorForTest(msg)
+        tryCompare(popup, "opened", true)
+
+        const disableButton = findChild(popup.contentItem, "nodeFatalDisableBlockFilterButton")
+        const reindexButton = findChild(popup.contentItem, "nodeFatalReindexButton")
+        verify(disableButton !== null)
+        verify(reindexButton !== null)
+
+        disableButton.clicked()
+        compare(nodeModel.disableBlockFilterRecoveryCalls, 1)
+        compare(shutdownSpy.count, 1)
+
+        reindexButton.clicked()
+        compare(nodeModel.scheduleReindexRecoveryCalls, 1)
+        compare(shutdownSpy.count, 2)
     }
 
     function test_fatal_popup_wraps_long_startup_error() {

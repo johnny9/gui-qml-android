@@ -257,6 +257,7 @@ private Q_SLOTS: // NOLINT(readability-redundant-access-specifiers)
     void blockFilterIndexCoreSettingsRoundTrip();
     void blockFilterIndexOnboardingAndExistingProfileBehavior();
     void blockFilterIndexRuntimeTogglePersistsAndMarksDirty();
+    void scheduleReindexOnRestartPersistsAndClearsWhenFiltersDisabled();
 
 private: // NOLINT(readability-redundant-access-specifiers)
     std::unique_ptr<QTemporaryDir> m_qsettings_dir;
@@ -7069,6 +7070,46 @@ void OptionsModelTests::blockFilterIndexRuntimeTogglePersistsAndMarksDirty()
     QVERIFY(!model.blockFilterIndex());
     QVERIFY(!model.storageSettingsDirty());
     QCOMPARE(ReadRwSetting(model_args, "blockfilterindex").get_str(), std::string{"0"});
+}
+
+void OptionsModelTests::scheduleReindexOnRestartPersistsAndClearsWhenFiltersDisabled()
+{
+    QSettings settings;
+    const bool had_pending = settings.contains(SettingsKeys::PENDING_REINDEX);
+    const QVariant prev_pending = settings.value(SettingsKeys::PENDING_REINDEX);
+    const auto restore = qScopeGuard([&] {
+        if (had_pending) settings.setValue(SettingsKeys::PENDING_REINDEX, prev_pending);
+        else settings.remove(SettingsKeys::PENDING_REINDEX);
+        settings.sync();
+    });
+    settings.remove(SettingsKeys::PENDING_REINDEX);
+    settings.sync();
+
+    MockNode node;
+    ArgsManager model_args;
+    QTemporaryDir model_settings_dir;
+    QVERIFY(model_settings_dir.isValid());
+    PrepareRuntimePersistence(node, model_args, model_settings_dir);
+    ManualExecutor executor;
+    NodeSession session{executor, node};
+    PreferencesStore preferences{executor};
+    OptionsQmlModel model{session, preferences, model_args};
+    executor.drainWithGui();
+    QVERIFY(model.settingsReady());
+    QVERIFY(!model.pendingReindex());
+
+    model.setBlockFilterIndex(true);
+    executor.drainWithGui();
+    model.scheduleReindexOnRestart();
+    executor.drainWithGui();
+    QVERIFY(model.pendingReindex());
+    QVERIFY(model.storageSettingsDirty());
+    QVERIFY(settings.value(SettingsKeys::PENDING_REINDEX, false).toBool());
+
+    model.setBlockFilterIndex(false);
+    executor.drainWithGui();
+    QVERIFY(!model.pendingReindex());
+    QVERIFY(!settings.contains(SettingsKeys::PENDING_REINDEX));
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN
