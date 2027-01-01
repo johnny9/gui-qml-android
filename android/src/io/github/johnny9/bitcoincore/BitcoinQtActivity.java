@@ -7,11 +7,18 @@ package io.github.johnny9.bitcoincore;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
@@ -41,8 +48,75 @@ public class BitcoinQtActivity extends QtActivity
         // same-process foreground service that registers JNI callbacks.
         super.onCreate(savedInstanceState);
 
+        configureSystemBarInsets();
         requestNotificationPermissionIfNeeded();
         startBitcoinService();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig)
+    {
+        super.onConfigurationChanged(newConfig);
+        applySystemBarAppearance(newConfig);
+        final View contentView = findViewById(android.R.id.content);
+        if (contentView != null) {
+            contentView.requestApplyInsets();
+        }
+    }
+
+    private void configureSystemBarInsets()
+    {
+        final View contentView = findViewById(android.R.id.content);
+        if (contentView == null) {
+            return;
+        }
+
+        applySystemBarAppearance(getResources().getConfiguration());
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final Window window = getWindow();
+            if (window != null) {
+                window.setDecorFitsSystemWindows(false);
+            }
+            contentView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+                final Insets bars = windowInsets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                // Do not consume IME insets so QtInputDelegate keeps keyboard resizing working.
+                return windowInsets;
+            });
+            contentView.requestApplyInsets();
+        }
+    }
+
+    private void applySystemBarAppearance(Configuration config)
+    {
+        final Window window = getWindow();
+        if (window == null || config == null) {
+            return;
+        }
+
+        final boolean isDark =
+                (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        final int bgColor = isDark ? Color.BLACK : Color.WHITE;
+
+        final View decorView = window.getDecorView();
+        if (decorView != null) {
+            decorView.setBackgroundColor(bgColor);
+        }
+        final View contentView = findViewById(android.R.id.content);
+        if (contentView != null) {
+            contentView.setBackgroundColor(bgColor);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                final int lightMask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(isDark ? 0 : lightMask, lightMask);
+            }
+        }
     }
 
     @Override
