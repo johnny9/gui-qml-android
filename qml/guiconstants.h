@@ -7,13 +7,13 @@
 
 #include <cstdint>
 
-#define QAPP_ORG_NAME "BitcoinCore"
-#define QAPP_ORG_DOMAIN "bitcoincore.org"
-#define QAPP_APP_NAME_DEFAULT "BitcoinCore-App"
-#define QAPP_APP_NAME_TESTNET "BitcoinCore-App-testnet"
-#define QAPP_APP_NAME_TESTNET4 "BitcoinCore-App-testnet4"
-#define QAPP_APP_NAME_SIGNET "BitcoinCore-App-signet"
-#define QAPP_APP_NAME_REGTEST "BitcoinCore-App-regtest"
+#define QAPP_ORG_NAME "johnny9"
+#define QAPP_ORG_DOMAIN "johnny9.github.io"
+#define QAPP_APP_NAME_DEFAULT "gui-qml-android"
+#define QAPP_APP_NAME_TESTNET "gui-qml-android-testnet"
+#define QAPP_APP_NAME_TESTNET4 "gui-qml-android-testnet4"
+#define QAPP_APP_NAME_SIGNET "gui-qml-android-signet"
+#define QAPP_APP_NAME_REGTEST "gui-qml-android-regtest"
 
 // One gigabyte (GB) in bytes.
 inline constexpr uint64_t GB_BYTES{1000000000};

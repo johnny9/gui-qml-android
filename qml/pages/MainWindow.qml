@@ -14,7 +14,7 @@ import "./wallet"
 ApplicationWindow {
     id: appWindow
     objectName: "appWindow"
-    title: qsTr("Bitcoin Core App")
+    title: qsTr("Bitcoin Core (johnny9)")
     readonly property bool isAndroidPlatform: Qt.platform.os === "android"
     minimumWidth: appModeDesktopForUi ? SizeClass.windowMinimumWidth : (isAndroidPlatform ? 0 : 320)
     minimumHeight: appModeDesktopForUi ? 665 : (isAndroidPlatform ? 0 : 568)

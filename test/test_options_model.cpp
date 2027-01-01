@@ -1810,7 +1810,7 @@ void OptionsModelTests::guiDataDirSettingLeavesDefaultOverridable()
 void OptionsModelTests::legacyQtDataDirFallbackReadsOldQtSetting()
 {
     SavedGuiDataDirSettings saved_settings;
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_default_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt")};
     QSettings qml_settings;
     qml_settings.remove(SettingsKeys::DATA_DIR);
@@ -2110,7 +2110,7 @@ void OptionsModelTests::resetGuiSettingsClearsAndBacksUpQSettings()
 void OptionsModelTests::resetGuiSettingsClearsLegacyQtSettings()
 {
     SavedGuiDataDirSettings saved_settings;
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_core_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     SavedNamedSettings legacy_default_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt")};
     legacy_core_settings.settings().setValue(QStringLiteral("fListen"), false);
@@ -2429,7 +2429,7 @@ void OptionsModelTests::resetLegacyCleanupRollsBackOnWriteFailure()
 #ifdef Q_OS_WIN
     QSKIP("This test relies on POSIX directory permissions.");
 #else
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     qml_core_settings.settings().setValue(QStringLiteral("server"), true);
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
@@ -5174,7 +5174,7 @@ void OptionsModelTests::languageCommandLineOverrideDoesNotPersist()
 void OptionsModelTests::legacyQtSettingsMigrateToCoreSettings()
 {
 
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     QSettings& settings = legacy_settings.settings();
     settings.setValue(QStringLiteral("nDatabaseCache"), 600);
@@ -5268,7 +5268,7 @@ void OptionsModelTests::legacyQtSettingsMigrateToCoreSettings()
 
 void OptionsModelTests::legacyQtSettingsPreviewDoesNotRemoveQSettings()
 {
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     QSettings& settings = legacy_settings.settings();
     settings.setValue(QStringLiteral("fListen"), false);
@@ -5294,7 +5294,7 @@ void OptionsModelTests::legacyQtSettingsPreviewDoesNotRemoveQSettings()
 
 void OptionsModelTests::legacyQtSettingsCommandLineOverrideStillMigratesPersistentValue()
 {
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
 
@@ -5321,7 +5321,7 @@ void OptionsModelTests::legacyQtSettingsCommandLineOverrideStillMigratesPersiste
 
 void OptionsModelTests::legacyQtSettingsBitcoinConfBlocksMigration()
 {
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
 
@@ -5357,7 +5357,7 @@ void OptionsModelTests::legacyQtSettingsBitcoinConfBlocksMigration()
 void OptionsModelTests::onboardingApplyMigratesLegacySettingsBeforeTouchedOverrides()
 {
     SavedGuiDataDirSettings saved_settings;
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
     legacy_settings.settings().setValue(QStringLiteral("server"), true);
@@ -5405,7 +5405,7 @@ void OptionsModelTests::onboardingApplyStartsWhenLegacyCleanupFails()
     QSKIP("This test relies on POSIX directory permissions.");
 #else
     SavedGuiDataDirSettings saved_settings;
-    SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
     legacy_settings.settings().sync();
@@ -5934,7 +5934,7 @@ void OptionsModelTests::commitProxyDraftPreservesUntouchedSection()
 
     {
         SavedGuiDataDirSettings saved_settings;
-        SavedNamedSettings qml_core_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+        SavedNamedSettings qml_core_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
         QTemporaryDir data_dir;
         QVERIFY(data_dir.isValid());
 
@@ -6747,7 +6747,7 @@ void OptionsModelTests::ordinaryStartupSurvivesLegacyCleanupFailure()
     QSKIP("This test relies on POSIX directory permissions.");
 #else
     SavedGuiDataDirSettings saved_settings;
-    SavedNamedSettings qml_settings{QStringLiteral("BitcoinCore"), QStringLiteral("BitcoinCore-App-regtest")};
+    SavedNamedSettings qml_settings{QStringLiteral(QAPP_ORG_NAME), QStringLiteral(QAPP_APP_NAME_REGTEST)};
     SavedNamedSettings legacy_settings{QStringLiteral("Bitcoin"), QStringLiteral("Bitcoin-Qt-regtest")};
     legacy_settings.settings().setValue(QStringLiteral("fListen"), false);
     legacy_settings.settings().sync();

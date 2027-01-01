@@ -75,7 +75,10 @@ On Android, `CMakeLists.txt` automatically defaults `BUILD_APP_TESTS`,
 `ENABLE_IPC`, `ENABLE_EXTERNAL_SIGNER`, `WITH_ZMQ`, and `WITH_DBUS` to `OFF`,
 enables `qml/androidnotifier.{h,cpp}`, and configures the `bitcoin-core-app`
 target via `cmake/Android.cmake` (`minSdkVersion` 28, `targetSdkVersion` 35,
-package `org.bitcoincore.qt`).
+package `io.github.johnny9.bitcoincore`, app label `Bitcoin Core (johnny9)`).
+The package ID can be overridden with `-DBITCOIN_ANDROID_PACKAGE_NAME=...`.
+CI uploads the verified APK as the `gui-qml-android-arm64-v8a-debug` artifact
+(`gui-qml-android-arm64-v8a-debug.apk`).
 
 The generated APK is written to:
 
@@ -111,10 +114,10 @@ adb install -r build-android-arm64/android-build/build/outputs/apk/debug/android
   service, `android:exported="false"`), `android:allowBackup="false"`, and
   Android 13–15 permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`,
   `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`).
-- `android/src/org/bitcoincore/qt/BitcoinQtActivity.java`: sets `HOME` to the
+- `android/src/io/github/johnny9/bitcoincore/BitcoinQtActivity.java`: sets `HOME` to the
   app-private files directory (`getFilesDir()`), creates `.bitcoin`, requests
   `POST_NOTIFICATIONS` on Android 13+, and starts `BitcoinQtService`.
-- `android/src/org/bitcoincore/qt/BitcoinQtService.java`: runs in the same
+- `android/src/io/github/johnny9/bitcoincore/BitcoinQtService.java`: runs in the same
   process as `BitcoinQtActivity`, holds null-safe wake/Wi-Fi locks, manages the
   ongoing `dataSync` foreground notification, and receives live node status
   updates via JNI from `qml/androidnotifier.cpp`.

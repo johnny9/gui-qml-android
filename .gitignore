@@ -6,3 +6,10 @@
 *.pyc
 
 /CMakeUserPresets.json
+
+# Local Android release signing material (never commit)
+*.jks
+*.keystore
+*.p12
+*.pk8
+keystore.pass

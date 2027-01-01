@@ -12,7 +12,7 @@ import "./onboarding"
 ApplicationWindow {
     id: appWindow
     objectName: "preInitWindow"
-    title: qsTr("Bitcoin Core App")
+    title: qsTr("Bitcoin Core (johnny9)")
     property bool appModeDesktopForUi: AppMode.isDesktop
     readonly property bool isAndroidPlatform: Qt.platform.os === "android"
     minimumWidth: appModeDesktopForUi ? 800 : (isAndroidPlatform ? 0 : 320)

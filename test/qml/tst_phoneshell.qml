@@ -265,7 +265,7 @@ TestCase {
         bar.walletEnabled = false
         compare(pill.visible, false)
         compare(titleRow.visible, true)
-        compare(findChild(bar, "phoneTopBarTitle").text, "Bitcoin Core")
+        compare(findChild(bar, "phoneTopBarTitle").text, "Bitcoin Core (johnny9)")
     }
 
     function test_node_page_status_states_and_peers_drilldown() {

@@ -110,16 +110,19 @@ jobs:
           # shellcheck source=/dev/null
           source "${TOOLCHAIN_ROOT}/android-env.sh"
           apk="${BUILD_DIR}/android-build/build/outputs/apk/debug/android-build-debug.apk"
+          out_apk="${BUILD_DIR}/gui-qml-android-arm64-v8a-debug.apk"
           so="${BUILD_DIR}/lib/libbitcoin-core-app_arm64-v8a.so"
           test -f "${apk}"
           test -f "${so}"
           ls -lh "${apk}"
-          aapt2 dump badging "${apk}"
+          aapt2 dump badging "${apk}" | tee "${BUILD_DIR}/apk-badging.txt"
+          grep -q "package: name='io.github.johnny9.bitcoincore'" "${BUILD_DIR}/apk-badging.txt"
           unzip -l "${apk}" | grep -q 'lib/arm64-v8a/libbitcoin-core-app_arm64-v8a.so'
           unzip -l "${apk}" | grep -q 'classes.dex'
           llvm-readelf -h "${so}" | grep -q 'AArch64'
-          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_org_bitcoincore_qt_BitcoinQtService_register'
-          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_org_bitcoincore_qt_BitcoinQtService_unregister'
+          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_io_github_johnny9_bitcoincore_BitcoinQtService_register'
+          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_io_github_johnny9_bitcoincore_BitcoinQtService_unregister'
+          cp "${apk}" "${out_apk}"
 
       - name: Save Android toolchain cache
         uses: actions/cache/save@v6
@@ -145,6 +148,6 @@ jobs:
       - name: Upload arm64-v8a debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: bitcoin-core-app-android-arm64-v8a-debug
-          path: ${{ env.BUILD_DIR }}/android-build/build/outputs/apk/debug/android-build-debug.apk
+          name: gui-qml-android-arm64-v8a-debug
+          path: ${{ env.BUILD_DIR }}/gui-qml-android-arm64-v8a-debug.apk
           if-no-files-found: error

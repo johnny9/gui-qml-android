@@ -20,7 +20,7 @@ Control {
     property bool walletLoading: false
     property bool noWalletLoaded: true
     property bool noWalletsFound: false
-    property string title: qsTr("Bitcoin Core")
+    property string title: qsTr("Bitcoin Core (johnny9)")
 
     readonly property int walletKeySchemeKind: root.activeWallet ? root.activeWallet.keySchemeKind : WalletQmlModel.SingleKey
     readonly property string walletDisplayName: root.activeWallet ? root.activeWallet.displayName : ""

@@ -317,8 +317,8 @@ def complete_current_onboarding(harness):
     harness.wait_for_main_window_reconnect()
 
 
-def qsettings_path(config_home, app_name="BitcoinCore-App-regtest"):
-    org_dir = "bitcoincore.org" if sys.platform == "darwin" else "BitcoinCore"
+def qsettings_path(config_home, app_name="gui-qml-android-regtest"):
+    org_dir = "johnny9.github.io" if sys.platform == "darwin" else "johnny9"
     return os.path.join(config_home, org_dir, f"{app_name}.ini")
 
 
@@ -348,7 +348,7 @@ def seed_qsettings(
     config_home,
     datadir,
     *,
-    app_name="BitcoinCore-App-regtest",
+    app_name="gui-qml-android-regtest",
     reset=True,
     sentinel=None,
 ):
@@ -489,7 +489,7 @@ def run_resolved_network_reset_flag_shows_onboarding():
         bootstrap_qsettings_path = seed_qsettings(
             seed_harness.config_home,
             seed_harness.datadir,
-            app_name="BitcoinCore-App",
+            app_name="gui-qml-android",
             reset=False,
             sentinel="bootstrap-profile",
         )
@@ -557,7 +557,7 @@ def run_config_only_reset_resets_final_profile():
         bootstrap_qsettings_path = seed_qsettings(
             harness.config_home,
             harness.datadir,
-            app_name="BitcoinCore-App",
+            app_name="gui-qml-android",
             reset=False,
             sentinel="bootstrap-profile",
         )

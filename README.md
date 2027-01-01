@@ -1,12 +1,12 @@
-# Bitcoin Core App
+# gui-qml-android (johnny9 fork)
 
-*(The QML GUI)*
+*(Experimental Android & Phone UI fork of Bitcoin Core App / QML GUI)*
 
 **WARNING: THIS IS EXPERIMENTAL, DO NOT USE BUILDS FROM THIS REPO FOR REAL TRANSACTIONS!**
 
-This directory contains the source code for an experimental Bitcoin Core graphical user interface (GUI) built using the [Qt Quick](https://doc.qt.io/qt-6/qtquick-index.html) framework.
+This repository is `johnny9/gui-qml-android`, an experimental fork of [`bitcoinqtqml/gui-qml`](https://github.com/bitcoinqtqml/gui-qml) (`qt6` branch) focused on Android builds (`io.github.johnny9.bitcoincore` / **Bitcoin Core (johnny9)**) and phone layouts (`qml/phone/`). It uses a distinct Android package ID and QSettings namespace (`johnny9` / `gui-qml-android`) so it does not conflict with upstream installs.
 
-Unsecure CI artifacts are available for local testing of the master branch, avoiding the need to build. These can be found under the [Actions](https://github.com/bitcoin-core/gui-qml/actions?query=branch%3Aqt6) tab. It is required to have and be logged into a github account in order to download these.
+Unsecure CI artifacts are available for local testing of the `qt6` branch, avoiding the need to build. These can be found under the [Actions](https://github.com/johnny9/gui-qml-android/actions?query=branch%3Aqt6) tab. It is required to have and be logged into a github account in order to download these.
 
 Note: For macOS, the CI artifact binary must be made executable and code-signed before it can
 be ran. To make executable and apply a signature, run the following on the unzipped CI artifact:

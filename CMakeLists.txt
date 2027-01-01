@@ -4,9 +4,9 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-project(BitcoinCoreApp
-  DESCRIPTION "Bitcoin GUI"
-  HOMEPAGE_URL "https://bitcoincore.org/"
+project(GuiQmlAndroid
+  DESCRIPTION "Bitcoin Core App (johnny9 Android fork)"
+  HOMEPAGE_URL "https://github.com/johnny9/gui-qml-android"
   LANGUAGES CXX
 )
 

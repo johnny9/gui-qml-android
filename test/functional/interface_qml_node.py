@@ -42,9 +42,9 @@ def node_smoke(harness, checkpoint):
     """Persist display, proxy and window settings through the GUI."""
     # Seed non-default saved window geometry so node-shell startup restores it
     # cleanly; the wallet-shell Qt 6.4 regression is covered by wallet_shell_geometry.
-    settings_dir = Path(harness.config_home) / "BitcoinCore"
+    settings_dir = Path(harness.config_home) / "johnny9"
     settings_dir.mkdir(parents=True)
-    (settings_dir / "BitcoinCore-App-regtest.ini").write_text(
+    (settings_dir / "gui-qml-android-regtest.ini").write_text(
         "[General]\nwindowWidth=1200\nwindowHeight=800\nwindowX=120\nwindowY=130\n",
         encoding="utf8",
     )
@@ -158,9 +158,9 @@ def node_smoke(harness, checkpoint):
 
 def wallet_shell_geometry(harness, checkpoint):
     """The saved geometry regression specifically needs the wallet shell."""
-    settings = Path(harness.config_home) / "BitcoinCore"
+    settings = Path(harness.config_home) / "johnny9"
     settings.mkdir(parents=True)
-    (settings / "BitcoinCore-App-regtest.ini").write_text(
+    (settings / "gui-qml-android-regtest.ini").write_text(
         "[General]\nwindowWidth=1200\nwindowHeight=800\nwindowX=120\nwindowY=130\n", encoding="utf8")
     harness.start_gui()
     harness.driver.wait_for_property("appWindow", "width", 1200)

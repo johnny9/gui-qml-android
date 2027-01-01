@@ -9,8 +9,8 @@
 #include <mutex>
 
 extern "C" {
-JNIEXPORT jboolean JNICALL Java_org_bitcoincore_qt_BitcoinQtService_register(JNIEnv* env, jobject obj);
-JNIEXPORT void JNICALL Java_org_bitcoincore_qt_BitcoinQtService_unregister(JNIEnv* env, jobject obj);
+JNIEXPORT jboolean JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_register(JNIEnv* env, jobject obj);
+JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_unregister(JNIEnv* env, jobject obj);
 }
 
 namespace {
@@ -90,7 +90,7 @@ void CallServiceVoidMethod(const char* method_name, const char* signature, Args.
 
 } // namespace
 
-JNIEXPORT jboolean JNICALL Java_org_bitcoincore_qt_BitcoinQtService_register(JNIEnv* env, jobject obj)
+JNIEXPORT jboolean JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_register(JNIEnv* env, jobject obj)
 {
     if (env == nullptr || obj == nullptr) {
         return JNI_FALSE;
@@ -119,7 +119,7 @@ JNIEXPORT jboolean JNICALL Java_org_bitcoincore_qt_BitcoinQtService_register(JNI
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL Java_org_bitcoincore_qt_BitcoinQtService_unregister(JNIEnv* env, jobject /*obj*/)
+JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_unregister(JNIEnv* env, jobject /*obj*/)
 {
     std::lock_guard<std::mutex> lock(g_jni_mutex);
     if (env != nullptr && g_obj != nullptr) {

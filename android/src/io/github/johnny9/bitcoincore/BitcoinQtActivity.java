@@ -2,7 +2,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-package org.bitcoincore.qt;
+package io.github.johnny9.bitcoincore;
 
 import android.Manifest;
 import android.content.Intent;

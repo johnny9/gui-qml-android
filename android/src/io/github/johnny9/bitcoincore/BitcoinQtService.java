@@ -2,7 +2,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-package org.bitcoincore.qt;
+package io.github.johnny9.bitcoincore;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -23,7 +23,7 @@ import java.util.Locale;
 public class BitcoinQtService extends Service
 {
     private static final String TAG = "BitcoinQtService";
-    private static final String CHANNEL_ID = "bitcoin_channel_id";
+    private static final String CHANNEL_ID = "johnny9_bitcoin_channel_id";
     private static final int NOTIFICATION_ID = 21000000;
 
     private PowerManager.WakeLock wakeLock;
@@ -46,9 +46,9 @@ public class BitcoinQtService extends Service
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Bitcoin Core",
+                    "Bitcoin Core (johnny9)",
                     NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Bitcoin Core node status notifications");
+            channel.setDescription("Bitcoin Core (johnny9 fork) node status notifications");
             notificationManager.createNotificationChannel(channel);
         }
 
@@ -67,7 +67,7 @@ public class BitcoinQtService extends Service
         }
         notificationBuilder
                 .setSmallIcon(R.drawable.bitcoin)
-                .setContentTitle("Running Bitcoin Core")
+                .setContentTitle("Running Bitcoin Core (johnny9)")
                 .setOngoing(true)
                 .setContentIntent(pendingIntent);
 
@@ -84,7 +84,7 @@ public class BitcoinQtService extends Service
 
         PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (powerManager != null) {
-            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BitcoinCore::IBD");
+            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Johnny9BitcoinCore::IBD");
             wakeLock.setReferenceCounted(false);
         }
 
@@ -93,7 +93,7 @@ public class BitcoinQtService extends Service
             int wifiMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                     ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
                     : getLegacyWifiMode();
-            wifiLock = wifiManager.createWifiLock(wifiMode, "BitcoinCore::WIFI_LOCK");
+            wifiLock = wifiManager.createWifiLock(wifiMode, "Johnny9BitcoinCore::WIFI_LOCK");
             wifiLock.setReferenceCounted(false);
         }
     }

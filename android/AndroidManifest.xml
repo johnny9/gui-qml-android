@@ -26,14 +26,14 @@
         android:fullBackupOnly="false"
         android:hardwareAccelerated="true"
         android:icon="@drawable/bitcoin"
-        android:label="Bitcoin Core">
+        android:label="Bitcoin Core (johnny9)">
 
         <activity
-            android:name="org.bitcoincore.qt.BitcoinQtActivity"
+            android:name="io.github.johnny9.bitcoincore.BitcoinQtActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
             android:exported="true"
             android:icon="@drawable/bitcoin"
-            android:label="Bitcoin Core"
+            android:label="Bitcoin Core (johnny9)"
             android:launchMode="singleTop"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize">
@@ -54,7 +54,7 @@
         </activity>
 
         <service
-            android:name="org.bitcoincore.qt.BitcoinQtService"
+            android:name="io.github.johnny9.bitcoincore.BitcoinQtService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
