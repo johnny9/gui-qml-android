@@ -288,6 +288,7 @@ private:
     std::function<bool()> m_schedule_reindex_handler;
     bool m_can_disable_block_filter_index{false};
     bool isPrunedIndexStartupError() const;
+    bool isReindexableStartupError() const;
     RuntimeNotification m_runtime_notification;
     bool m_runtime_dialogs_enabled{false};
     bool m_startup_failure_dialog_shown{false};

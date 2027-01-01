@@ -1461,16 +1461,16 @@ void NodeModelTests::runtimeStartupErrorDialogLetsInitializeResultRequestShutdow
         ++prompt_count;
         QCOMPARE(model.runtimeDialogTitle(), QStringLiteral("Error"));
         QCOMPARE(model.runtimeDialogMessage(), QStringLiteral("Translated failed to initialize"));
-        QCOMPARE(model.runtimeDialogButtons(), static_cast<unsigned int>(CClientUIInterface::BTN_OK));
+        QCOMPARE(model.runtimeDialogButtons(), static_cast<unsigned int>(CClientUIInterface::BTN_OK | CClientUIInterface::BTN_ABORT));
         QTimer::singleShot(0, &model, [&model] {
-            model.answerRuntimeDialog(CClientUIInterface::BTN_OK);
+            model.answerRuntimeDialog(CClientUIInterface::BTN_ABORT);
         });
     });
 
     std::thread worker([&] {
         message_box_fn(
             bilingual_str{"Failed to initialize", "Translated failed to initialize"},
-            CClientUIInterface::MSG_ERROR);
+            CClientUIInterface::MSG_ERROR | CClientUIInterface::BTN_ABORT);
         finished = true;
     });
 
@@ -2700,16 +2700,18 @@ void NodeModelTests::prunedIndexStartupErrorExposesRecoveryActions()
 {
     MockNode node;
     MempoolState mempool;
+    interfaces::Node::MessageBoxFn message_box_fn;
     ConfigureNodeModelDefaults(node);
     ConfigureMempoolGetters(node, mempool);
-    ManualExecutor executor;
-    NodeSession session{executor, node};
-    NodeModel model{session, false};
-    const auto drain = qScopeGuard([&] {
-        model.beginShutdown();
-        session.close();
-        executor.drainWithGui();
-    });
+    node.handle_message_box_fn = [&](interfaces::Node::MessageBoxFn fn) {
+        message_box_fn = std::move(fn);
+        return MakeNoopHandler();
+    };
+    TestNodeSession ts{node};
+    NodeModel model{ts.session};
+    const auto drain = qScopeGuard([&] { DrainNodeModel(model); });
+    WaitForInitialMempoolRefresh(mempool);
+    QVERIFY(message_box_fn);
 
     int disable_calls{0};
     int reindex_calls{0};
@@ -2718,12 +2720,48 @@ void NodeModelTests::prunedIndexStartupErrorExposesRecoveryActions()
         [&] { ++reindex_calls; return true; },
         /*can_disable_block_filter_index=*/true);
 
+    // Core's InitError sends MSG_ERROR (modal + ICON_ERROR + BTN_OK). During
+    // startup it must route to NodeFatalErrorPopup with recovery actions
+    // instead of a bare OK-only runtime dialog that immediately shuts down.
+    QSignalSpy runtime_dialog_spy{&model, &NodeModel::runtimeDialogChanged};
     QSignalSpy shutdown_spy{&model, &NodeModel::requestedShutdown};
-    model.setStartupError(QStringLiteral("basic block filter index best block of the index goes beyond pruned data (including undo data). Please disable the index or reindex (which will download the whole blockchain again)"));
+    std::atomic<bool> finished{false};
+    const std::string pruned_error{
+        "basic block filter index best block of the index goes beyond pruned data (including undo data). "
+        "Please disable the index or reindex (which will download the whole blockchain again)"};
+    std::thread worker([&] {
+        message_box_fn(bilingual_str{pruned_error, pruned_error}, CClientUIInterface::MSG_ERROR);
+        finished = true;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(finished.load(), ASYNC_TIMEOUT_MS);
+    worker.join();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, ASYNC_TIMEOUT_MS);
+    QCOMPARE(runtime_dialog_spy.count(), 0);
+    QVERIFY(!model.runtimeDialogVisible());
+
+    model.initializeResult(false, {});
+    QCOMPARE(shutdown_spy.count(), 0);
+    QVERIFY(model.errorState());
+    QCOMPARE(model.startupError(), QString::fromStdString(pruned_error));
     QVERIFY(model.canReindexToRecover());
     QVERIFY(model.canDisableBlockFilterIndexToRecover());
 
+    // Generic reindex/rebuild startup errors expose reindex without disable-filter.
+    model.setStartupError(QStringLiteral("Error opening block database. Please restart with -reindex to recover."));
+    QVERIFY(model.canReindexToRecover());
+    QVERIFY(!model.canDisableBlockFilterIndexToRecover());
+
+    model.setStartupError(QStringLiteral("best block of txindex not found. Please rebuild the index."));
+    QVERIFY(model.canReindexToRecover());
+    QVERIFY(!model.canDisableBlockFilterIndexToRecover());
+
+    // Unrelated startup errors do not offer reindex.
+    model.setStartupError(QStringLiteral("Unable to bind to 0.0.0.0:8333 on this computer."));
+    QVERIFY(!model.canReindexToRecover());
+    QVERIFY(!model.canDisableBlockFilterIndexToRecover());
+
     // CLI-locked blockfilterindex hides disable option while keeping reindex.
+    model.setStartupError(QString::fromStdString(pruned_error));
     model.setPrunedIndexRecoveryHandlers(
         [&] { ++disable_calls; return true; },
         [&] { ++reindex_calls; return true; },

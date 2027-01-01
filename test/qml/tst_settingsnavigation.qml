@@ -1791,6 +1791,26 @@ TestCase {
                 "Set by command line (-blockfilterindex).", false)
             compare(row.enabled, false)
             compare(row.supportingText, "Set by command line (-blockfilterindex).")
+
+            // Maintenance reindex row schedules reindex after confirmation.
+            optionsModel.pendingReindex = false
+            const reindexRow = findChild(view, "reindexBlockchainRow")
+            verify(reindexRow !== null)
+            compare(reindexRow.supportingText, "")
+            reindexRow.clicked()
+            const reindexPopup = findChild(settingsWindow.contentItem, "reindexConfirmationPopup")
+            verify(reindexPopup !== null)
+            tryCompare(reindexPopup, "opened", true)
+            findChild(reindexPopup.contentItem, "reindexConfirmationCancel").clicked()
+            tryCompare(reindexPopup, "visible", false)
+            compare(optionsModel.pendingReindex, false)
+
+            reindexRow.clicked()
+            tryCompare(reindexPopup, "opened", true)
+            findChild(reindexPopup.contentItem, "reindexConfirmationConfirm").clicked()
+            tryCompare(reindexPopup, "visible", false)
+            compare(optionsModel.pendingReindex, true)
+            compare(reindexRow.supportingText, "Scheduled for next restart.")
         } finally {
             optionsModel.clearCoreSettingStatusesForTest()
             entry.enabled = previous

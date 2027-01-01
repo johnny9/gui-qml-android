@@ -539,9 +539,17 @@ bool NodeModel::isPrunedIndexStartupError() const
            m_startup_error.contains(QStringLiteral("goes beyond pruned data"), Qt::CaseInsensitive);
 }
 
+bool NodeModel::isReindexableStartupError() const
+{
+    return isPrunedIndexStartupError() ||
+           (!m_fatal_exception &&
+            (m_startup_error.contains(QStringLiteral("reindex"), Qt::CaseInsensitive) ||
+             m_startup_error.contains(QStringLiteral("rebuild"), Qt::CaseInsensitive)));
+}
+
 bool NodeModel::canReindexToRecover() const
 {
-    return isPrunedIndexStartupError() && static_cast<bool>(m_schedule_reindex_handler);
+    return isReindexableStartupError() && static_cast<bool>(m_schedule_reindex_handler);
 }
 
 bool NodeModel::canDisableBlockFilterIndexToRecover() const
@@ -890,7 +898,10 @@ void NodeModel::enqueueRuntimeDialogOnGui(const std::shared_ptr<RuntimeDialogReq
             request->resolve(false);
             return;
         }
-        if (!(request->style & CClientUIInterface::MODAL)) {
+        const bool single_button_error{
+            (request->style & CClientUIInterface::ICON_ERROR) != 0 &&
+            !HasMultipleRuntimeDialogButtons(RuntimeDialogButtons(request->style))};
+        if (!(request->style & CClientUIInterface::MODAL) || single_button_error) {
             if (request->style & CClientUIInterface::ICON_ERROR) {
                 recordStartupErrorMessage(request->message);
             }

@@ -163,6 +163,26 @@ SettingsPage {
         }
     }
 
+    FormSection {
+        Layout.fillWidth: true
+        visible: !root.onboarding
+        title: qsTr("Maintenance")
+        surfaceLevel: 0
+
+        ListRow {
+            objectName: "reindexBlockchainRow"
+            Layout.fillWidth: true
+            title: qsTr("Reindex blockchain")
+            description: qsTr("Rebuild the block database and indexes on next start. Pruned nodes will re-download the blockchain.")
+            supportingText: !root.onboarding && root.settingsModel.pendingReindex
+                ? qsTr("Scheduled for next restart.")
+                : ""
+            showDivider: false
+            showsDisclosureIndicator: true
+            onClicked: reindexConfirmationPopup.open()
+        }
+    }
+
     OnboardingSettingsPopup {
         id: snapshotPopup
         objectName: "storageSnapshotPopup"
@@ -212,6 +232,28 @@ SettingsPage {
                 root.blockFilterIndexSetting.enabled = true
                 root.settingsModel.scheduleReindexOnRestart()
             }
+        }
+    }
+
+    AlertPopup {
+        id: reindexConfirmationPopup
+        objectName: "reindexConfirmationPopup"
+        parent: Overlay.overlay
+        confirmOnReturn: false
+        title: qsTr("Reindex on next start?")
+        message: qsTr("The block database and active indexes will be rebuilt when you restart the application. If pruning is enabled, the blockchain will be downloaded again. Your wallets are preserved.")
+
+        AlertAction {
+            text: qsTr("Cancel")
+            role: AlertAction.Cancel
+            buttonObjectName: "reindexConfirmationCancel"
+        }
+
+        AlertAction {
+            text: qsTr("Reindex on next start")
+            role: AlertAction.Destructive
+            buttonObjectName: "reindexConfirmationConfirm"
+            onTriggered: root.settingsModel.scheduleReindexOnRestart()
         }
     }
 
