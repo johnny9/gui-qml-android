@@ -6,16 +6,19 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import org.bitcoincore.qt 1.0
 import "../controls"
+import "../phone"
 import "./onboarding"
 
 ApplicationWindow {
     id: appWindow
     objectName: "preInitWindow"
     title: qsTr("Bitcoin Core App")
-    minimumWidth: 800
-    minimumHeight: 665
-    width: minimumWidth
-    height: minimumHeight
+    property bool appModeDesktopForUi: AppMode.isDesktop
+    readonly property bool isAndroidPlatform: Qt.platform.os === "android"
+    minimumWidth: appModeDesktopForUi ? 800 : (isAndroidPlatform ? 0 : 320)
+    minimumHeight: appModeDesktopForUi ? 665 : (isAndroidPlatform ? 0 : 568)
+    width: appModeDesktopForUi ? minimumWidth : 390
+    height: appModeDesktopForUi ? minimumHeight : 844
     color: Theme.color.background
     LayoutMirroring.enabled: AppLocale.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -25,6 +28,12 @@ ApplicationWindow {
 
     property bool completed: false
     property bool starting: false
+    readonly property Item wizard: wizardLoader.item as Item
+    readonly property OnboardingWizard desktopWizard: wizardLoader.item as OnboardingWizard
+    readonly property PhoneOnboardingWizard phoneWizard: wizardLoader.item as PhoneOnboardingWizard
+    readonly property Item currentWizardItem: appWindow.desktopWizard
+        ? appWindow.desktopWizard.currentItem
+        : (appWindow.phoneWizard ? appWindow.phoneWizard.currentItem : null)
     signal finished()
     signal startupErrorAcknowledged()
 
@@ -35,15 +44,39 @@ ApplicationWindow {
         startupErrorAlert.open()
     }
 
-    OnboardingWizard {
-        id: wizard
+    Loader {
+        id: wizardLoader
         anchors.fill: parent
         anchors.bottomMargin: previewError.visible ? previewError.height + 40 : 0
-        preInit: true
-        settingsModel: ApplicationModels.onboardingOptionsModel
-        assumedBlockchainSize: ApplicationModels.onboardingOptionsModel.assumedBlockchainSize
-        assumedChainstateSize: ApplicationModels.onboardingOptionsModel.assumedChainstateSize
-        onFinished: ApplicationModels.onboardingOptionsModel.requestFinish()
+        focus: true
+        sourceComponent: appWindow.appModeDesktopForUi ? desktopWizardComponent : phoneWizardComponent
+        Keys.onReleased: function(event) {
+            if (event.key === Qt.Key_Back && appWindow.phoneWizard && appWindow.phoneWizard.handleBack()) {
+                event.accepted = true
+            }
+        }
+    }
+
+    Component {
+        id: desktopWizardComponent
+        OnboardingWizard {
+            preInit: true
+            settingsModel: ApplicationModels.onboardingOptionsModel
+            assumedBlockchainSize: ApplicationModels.onboardingOptionsModel.assumedBlockchainSize
+            assumedChainstateSize: ApplicationModels.onboardingOptionsModel.assumedChainstateSize
+            onFinished: ApplicationModels.onboardingOptionsModel.requestFinish()
+        }
+    }
+
+    Component {
+        id: phoneWizardComponent
+        PhoneOnboardingWizard {
+            preInit: true
+            settingsModel: ApplicationModels.onboardingOptionsModel
+            assumedBlockchainSize: ApplicationModels.onboardingOptionsModel.assumedBlockchainSize
+            assumedChainstateSize: ApplicationModels.onboardingOptionsModel.assumedChainstateSize
+            onFinished: ApplicationModels.onboardingOptionsModel.requestFinish()
+        }
     }
 
     Connections {
@@ -63,7 +96,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 20
         // Storage location already shows preview errors beside the selection.
-        visible: !appWindow.starting && !(wizard && wizard.currentItem instanceof OnboardingStorageLocation)
+        visible: !appWindow.starting && !(appWindow.currentWizardItem instanceof OnboardingStorageLocation)
             && ApplicationModels.onboardingOptionsModel.previewError.length > 0
         text: ApplicationModels.onboardingOptionsModel.previewError
         color: Theme.color.dangerText

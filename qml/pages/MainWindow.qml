@@ -7,6 +7,7 @@ import QtQuick.Controls 2.15
 import org.bitcoincore.qt 1.0
 import "../components"
 import "../controls"
+import "../phone"
 import "./node"
 import "./wallet"
 
@@ -14,8 +15,9 @@ ApplicationWindow {
     id: appWindow
     objectName: "appWindow"
     title: qsTr("Bitcoin Core App")
-    minimumWidth: SizeClass.windowMinimumWidth
-    minimumHeight: 665
+    readonly property bool isAndroidPlatform: Qt.platform.os === "android"
+    minimumWidth: appModeDesktopForUi ? SizeClass.windowMinimumWidth : (isAndroidPlatform ? 0 : 320)
+    minimumHeight: appModeDesktopForUi ? 665 : (isAndroidPlatform ? 0 : 568)
     color: Theme.color.background
     LayoutMirroring.enabled: AppLocale.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -38,21 +40,28 @@ ApplicationWindow {
     // already-laid-out scene, and it avoids a live size binding pinned to
     // minimumWidth during construction (which loops popup layout on Qt 6.4).
     visible: false
-    width: minimumWidth
-    height: minimumHeight
+    width: appModeDesktopForUi ? minimumWidth : 390
+    height: appModeDesktopForUi ? minimumHeight : 844
     property bool walletAvailableForUi: AppMode.walletEnabled
     property bool appModeDesktopForUi: AppMode.isDesktop
     property bool nativeMenuAvailableForUi: true
     property bool preInitOnboardingRanForUi: false
     readonly property bool desktopWalletMode: walletAvailableForUi && appModeDesktopForUi
-    readonly property bool waitForPostOnboardingWalletRoute: preInitOnboardingRanForUi && desktopWalletMode
+    readonly property bool waitForPostOnboardingWalletRoute: preInitOnboardingRanForUi && walletAvailableForUi
     readonly property bool postOnboardingWalletRouteResolved: postOnboardingWalletRoute.resolved
     property bool shutdownInProgress: false
     property string lastImportingWalletName: ""
     readonly property DesktopWallets activeDesktopShell: main.depth === 1 ? main.currentItem as DesktopWallets : null
-    readonly property WalletView activeWalletView: activeDesktopShell ? activeDesktopShell.activeView : null
+    readonly property PhoneShell activePhoneShell: main.depth === 1 ? main.currentItem as PhoneShell : null
+    readonly property Item activeWalletShell: activeDesktopShell
+        ? activeDesktopShell : (walletAvailableForUi ? activePhoneShell : null)
+    readonly property bool activeShellWalletSelectionOpen: activeDesktopShell
+        ? activeDesktopShell.walletSelectionOpen
+        : (activePhoneShell ? activePhoneShell.walletSelectionOpen : false)
+    readonly property WalletView activeWalletView: activeDesktopShell
+        ? activeDesktopShell.activeView : (activePhoneShell ? activePhoneShell.activeView : null)
     readonly property var menuEditTarget: appWindow.editTarget(appWindow.activeFocusItem)
-    readonly property var menuWalletManager: appWindow.desktopWalletMode ? ApplicationModels.walletManager : null
+    readonly property var menuWalletManager: appWindow.walletAvailableForUi ? ApplicationModels.walletManager : null
     readonly property bool menuNavigationEnabled: main.depth === 1
         && !postOnboardingWalletRoute.pending
         && !postOnboardingWalletRoute.pendingWalletCreation
@@ -167,10 +176,10 @@ ApplicationWindow {
         property real windowHeight
     }
 
-    onXChanged: if (visibility === Window.Windowed) windowSettings.windowX = x
-    onYChanged: if (visibility === Window.Windowed) windowSettings.windowY = y
-    onWidthChanged: if (visibility === Window.Windowed) windowSettings.windowWidth = width
-    onHeightChanged: if (visibility === Window.Windowed) windowSettings.windowHeight = height
+    onXChanged: if (appWindow.appModeDesktopForUi && visibility === Window.Windowed) windowSettings.windowX = x
+    onYChanged: if (appWindow.appModeDesktopForUi && visibility === Window.Windowed) windowSettings.windowY = y
+    onWidthChanged: if (appWindow.appModeDesktopForUi && visibility === Window.Windowed) windowSettings.windowWidth = width
+    onHeightChanged: if (appWindow.appModeDesktopForUi && visibility === Window.Windowed) windowSettings.windowHeight = height
 
 
     Behavior on color {
@@ -292,7 +301,7 @@ ApplicationWindow {
         // the size is set before the window is Windowed (the onCompleted self-
         // assign that breaks the size binding doesn't re-trigger them), so without
         // this the initial size is never saved (windowWidth/Height stay 0).
-        if (visibility === Window.Windowed) {
+        if (appWindow.appModeDesktopForUi && visibility === Window.Windowed) {
             windowSettings.windowX = x
             windowSettings.windowY = y
             windowSettings.windowWidth = width
@@ -347,11 +356,16 @@ ApplicationWindow {
         id: main
         objectName: "mainPageStack"
         enabled: !appWindow.shutdownInProgress && !ApplicationModels.nodeModel.fatalException
-        initialItem: appWindow.desktopWalletMode ? desktopWallets : node
+        initialItem: !appWindow.appModeDesktopForUi ? phoneShell
+            : (appWindow.desktopWalletMode ? desktopWallets : node)
         anchors.fill: parent
         focus: true
         Keys.onReleased: (event) => {
             if (event.key == Qt.Key_Back) {
+                if (appWindow.activePhoneShell && appWindow.activePhoneShell.handleBack()) {
+                    event.accepted = true
+                    return
+                }
                 appWindow.requestQuit()
                 event.accepted = true
             }
@@ -480,28 +494,29 @@ ApplicationWindow {
         id: postOnboardingWalletRoute
         objectName: "postOnboardingWalletRouteController"
         enabled: appWindow.waitForPostOnboardingWalletRoute
-        shellReady: appWindow.activeDesktopShell !== null
+        shellReady: appWindow.activeWalletShell !== null
         shutdownInProgress: appWindow.shutdownInProgress
-        walletManagerInitialized: appWindow.desktopWalletMode
+        walletManagerInitialized: appWindow.walletAvailableForUi
             && ApplicationModels.walletManager !== null
             && ApplicationModels.walletManager.initialized
-        walletDirLoaded: appWindow.desktopWalletMode
+        walletDirLoaded: appWindow.walletAvailableForUi
             && ApplicationModels.walletListModel !== null
             && ApplicationModels.walletListModel.walletDirLoaded
-        noWalletsFound: appWindow.desktopWalletMode
+        noWalletsFound: appWindow.walletAvailableForUi
             && ApplicationModels.walletManager !== null
             && ApplicationModels.walletManager.noWalletsFound
         walletCreationModalVisible: walletCreationModal.visible
 
         onOpenWalletCreation: {
             if (appWindow.activeDesktopShell) appWindow.activeDesktopShell.openNode()
+            else if (appWindow.activePhoneShell) appWindow.activePhoneShell.openNode()
             walletCreationModal.openForOnboarding()
         }
     }
 
     PaymentUriController {
         id: paymentRoute
-        readonly property bool shellReady: appWindow.desktopWalletMode && appWindow.activeDesktopShell !== null
+        readonly property bool shellReady: appWindow.walletAvailableForUi && appWindow.activeWalletShell !== null
             && ApplicationModels.walletManager.initialized
         readonly property SendCreate page: shellReady && ApplicationModels.walletManager.isWalletLoaded
             && appWindow.activeWalletView ? appWindow.activeWalletView.sendPage : null
@@ -511,18 +526,21 @@ ApplicationWindow {
         walletAvailable: appWindow.walletAvailableForUi
         noWallet: shellReady && !ApplicationModels.walletManager.isWalletLoaded
             && !ApplicationModels.walletManager.walletLoadInProgress
-            && !appWindow.activeDesktopShell.walletSelectionOpen
+            && !appWindow.activeShellWalletSelectionOpen
         modalOverlayActive: appWindow.modalOverlayActive
             || postOnboardingWalletRoute.pendingWalletCreation
-            || (appWindow.activeDesktopShell !== null && appWindow.activeDesktopShell.walletSelectionOpen)
-        openWallets: appWindow.desktopWalletMode ? ApplicationModels.walletManager.openWallets : []
+            || appWindow.activeShellWalletSelectionOpen
+        openWallets: appWindow.walletAvailableForUi ? ApplicationModels.walletManager.openWallets : []
         sendVisible: page !== null && page.visible
         sendReady: page !== null && page.paymentRequestReady
 
         onShowWalletDisabled: paymentUriWalletDisabledPopup.open()
         onShowNoWallet: paymentUriNoWalletPopup.open()
         onHideNoWallet: paymentUriNoWalletPopup.close()
-        onNavigateToSend: appWindow.activeDesktopShell.openSend()
+        onNavigateToSend: {
+            if (appWindow.activeDesktopShell) appWindow.activeDesktopShell.openSend()
+            else if (appWindow.activePhoneShell) appWindow.activePhoneShell.openSend()
+        }
         //: Source of a payment request passed on the command line, inserted as %1 in messages such as "Payment request imported from %1".
         onDeliver: (uri) => paymentRoute.page.applyPaymentRequest(uri, qsTr("command line"))
     }
@@ -538,6 +556,15 @@ ApplicationWindow {
         id: desktopWallets
         DesktopWallets {
             objectName: "desktopWalletsPage"
+            onAddWallet: appWindow.openWalletCreation()
+        }
+    }
+
+    Component {
+        id: phoneShell
+        PhoneShell {
+            objectName: "phoneShellPage"
+            walletEnabled: appWindow.walletAvailableForUi
             onAddWallet: appWindow.openWalletCreation()
         }
     }
@@ -619,7 +646,7 @@ ApplicationWindow {
         shown: active && !appWindow.shutdownInProgress
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        anchors.bottomMargin: appWindow.appModeDesktopForUi ? 24 : 84
         width: Math.min(480, parent.width - 32)
         tone: ToastBanner.Error
         text: walletName.length > 0
@@ -646,7 +673,7 @@ ApplicationWindow {
         shown: walletName.length > 0 && !appWindow.shutdownInProgress
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        anchors.bottomMargin: appWindow.appModeDesktopForUi ? 24 : 84
         width: Math.min(480, parent.width - 32)
         tone: ToastBanner.Success
         //: Banner shown when a wallet import running in the background finishes. %1 is the name of the wallet.
@@ -679,18 +706,20 @@ ApplicationWindow {
         // no resize of an already-laid-out scene (which crashes Qt 6.4 Quick
         // Layouts). Position is restored imperatively; moving a window does not
         // relayout its contents.
-        if (windowSettings.windowWidth > 0) {
-            width = windowSettings.windowWidth
-        }
-        if (windowSettings.windowHeight > 0) {
-            height = windowSettings.windowHeight
-        }
-        if (windowSettings.windowWidth > 0 && windowSettings.windowHeight > 0) {
-            x = windowSettings.windowX
-            y = windowSettings.windowY
+        if (appWindow.appModeDesktopForUi) {
+            if (windowSettings.windowWidth > 0) {
+                width = windowSettings.windowWidth
+            }
+            if (windowSettings.windowHeight > 0) {
+                height = windowSettings.windowHeight
+            }
+            if (windowSettings.windowWidth > 0 && windowSettings.windowHeight > 0) {
+                x = windowSettings.windowX
+                y = windowSettings.windowY
+            }
         }
         visible = true
-        if (appWindow.desktopWalletMode) {
+        if (appWindow.desktopWalletMode || !appWindow.appModeDesktopForUi) {
             ApplicationModels.nodeModel.startNodeInitializionThread()
         }
     }

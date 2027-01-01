@@ -202,7 +202,7 @@ AppMode SetupAppMode()
     #ifdef __ANDROID__
         mode = AppMode::MOBILE;
     #else
-        mode = AppMode::DESKTOP;
+        mode = gArgs.GetBoolArg("-mobile", false) ? AppMode::MOBILE : AppMode::DESKTOP;
     #endif // __ANDROID__
 
     return AppMode(mode, WalletEnabledFromArgs());
