@@ -61,6 +61,8 @@ class NodeModel : public QObject
     Q_PROPERTY(bool fatalException READ fatalException NOTIFY fatalExceptionChanged)
     Q_PROPERTY(bool canReindexToRecover READ canReindexToRecover NOTIFY startupErrorChanged)
     Q_PROPERTY(bool canDisableBlockFilterIndexToRecover READ canDisableBlockFilterIndexToRecover NOTIFY startupErrorChanged)
+    Q_PROPERTY(bool blocksAlreadyPruned READ blocksAlreadyPruned NOTIFY pruneStatusChanged)
+    Q_PROPERTY(int pruneHeight READ pruneHeight NOTIFY pruneStatusChanged)
     Q_PROPERTY(QString warnings READ warnings NOTIFY warningsChanged)
     Q_PROPERTY(QStringList warningList READ warningList NOTIFY warningsChanged)
     Q_PROPERTY(bool hasWarnings READ hasWarnings NOTIFY warningsChanged)
@@ -121,6 +123,10 @@ public:
     bool fatalException() const { return m_fatal_exception; }
     bool canReindexToRecover() const;
     bool canDisableBlockFilterIndexToRecover() const;
+    bool blocksAlreadyPruned() const { return m_prune_height > 0; }
+    int pruneHeight() const { return m_prune_height; }
+    Q_INVOKABLE void refreshPruneStatus();
+    void handleBackendShutdownRequested();
     void setPrunedIndexRecoveryHandlers(std::function<bool()> disable_block_filter_index,
                                         std::function<bool()> schedule_reindex,
                                         bool can_disable_block_filter_index);
@@ -196,6 +202,7 @@ Q_SIGNALS:
     void chainStateReady();
     void nodeInitialized();
     void bannedListChanged();
+    void pruneStatusChanged();
 
 private:
     struct StatusSnapshot;
@@ -287,6 +294,8 @@ private:
     std::function<bool()> m_disable_block_filter_index_handler;
     std::function<bool()> m_schedule_reindex_handler;
     bool m_can_disable_block_filter_index{false};
+    bool m_fatal_recovery_pending{false};
+    int m_prune_height{0};
     bool isPrunedIndexStartupError() const;
     bool isReindexableStartupError() const;
     RuntimeNotification m_runtime_notification;

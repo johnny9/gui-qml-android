@@ -17,6 +17,7 @@
 #include <netbase.h>
 #include <node/interface_ui.h>
 #include <qml/guithread.h>
+#include <univalue.h>
 #include <util/fs.h>
 #include <util/string.h>
 #include <util/time.h>
@@ -91,6 +92,13 @@ bool HasMultipleRuntimeDialogButtons(unsigned int buttons)
     return (buttons & (buttons - 1)) != 0;
 }
 
+bool IsFatalRecoveryErrorMessage(const QString& message)
+{
+    return message.contains(QStringLiteral("goes beyond pruned data"), Qt::CaseInsensitive) ||
+           message.contains(QStringLiteral("A fatal internal error occurred"), Qt::CaseInsensitive) ||
+           message.contains(QStringLiteral("Failed to start indexes"), Qt::CaseInsensitive);
+}
+
 QVariant InformationRow(const QString& label, const QString& value, bool mono = false)
 {
     QVariantMap row;
@@ -114,6 +122,7 @@ struct NodeModel::StatusSnapshot {
     int header_height{0};
     int64_t header_time{0};
     QString local_addresses;
+    std::optional<int> prune_height;
 };
 
 NodeModel::NodeModel(NodeSession& session, bool backend_ready)
@@ -197,7 +206,7 @@ void NodeModel::applyNotifications(const NodeSession::NotificationBatch& batch)
         }
     }
     updateSyncCompletion();
-    if (batch.peers || batch.warnings) refreshStatus();
+    if (batch.peers || batch.warnings || (batch.block && m_prune_height == 0)) refreshStatus();
     if (batch.network_active) {
         m_network_known = true;
         if (m_pause != !*batch.network_active) {
@@ -241,6 +250,20 @@ void NodeModel::refreshStatus()
                 }
                 if (!local_addresses.isEmpty()) local_addresses.chop(2);
                 snapshot.local_addresses = std::move(local_addresses);
+                try {
+                    const UniValue chain_info = node.executeRpc("getblockchaininfo", UniValue{UniValue::VARR}, "");
+                    if (chain_info.isObject()) {
+                        const UniValue& pruned_val = chain_info.find_value("pruned");
+                        const UniValue& prune_height_val = chain_info.find_value("pruneheight");
+                        if (pruned_val.isBool() && pruned_val.get_bool() && prune_height_val.isNum()) {
+                            snapshot.prune_height = prune_height_val.getInt<int>();
+                        } else if (pruned_val.isBool() && !pruned_val.get_bool()) {
+                            snapshot.prune_height = 0;
+                        }
+                    }
+                } catch (...) {
+                    // RPC may be unavailable in mocks or during shutdown.
+                }
             }
             return snapshot;
         },
@@ -258,6 +281,10 @@ void NodeModel::refreshStatus()
                 m_cached_header_height = snapshot.header_height;
                 m_cached_header_time = snapshot.header_time;
                 m_cached_local_addresses = std::move(snapshot.local_addresses);
+            }
+            if (snapshot.prune_height && *snapshot.prune_height != m_prune_height) {
+                m_prune_height = *snapshot.prune_height;
+                Q_EMIT pruneStatusChanged();
             }
             setNumInboundPeers(snapshot.inbound);
             setNumOutboundPeers(snapshot.outbound);
@@ -650,6 +677,21 @@ void NodeModel::startNodeInitializionThread()
     Q_EMIT requestedInitialize();
 }
 
+void NodeModel::refreshPruneStatus()
+{
+    refreshStatus();
+}
+
+void NodeModel::handleBackendShutdownRequested()
+{
+    // Keep NodeFatalErrorPopup interactive when Core aborts (e.g., pruned
+    // index startup failure in b-loadblk) until the user picks an action.
+    if (m_fatal_recovery_pending || !m_startup_error.isEmpty()) {
+        return;
+    }
+    requestShutdown();
+}
+
 void NodeModel::requestShutdown()
 {
     if (m_fatal_exception) {
@@ -668,6 +710,17 @@ void NodeModel::requestShutdown()
 void NodeModel::initializeResult(bool success, interfaces::BlockAndHeaderTipInfo tip_info, bool initial_block_download, bool shutdown_requested)
 {
     if (m_workers_stopping || m_fatal_exception) return;
+    const QString pending_errors{m_startup_error_messages.join(QStringLiteral("\n\n"))};
+    const bool has_fatal_recovery_error{
+        m_fatal_recovery_pending ||
+        (!pending_errors.isEmpty() && IsFatalRecoveryErrorMessage(pending_errors))};
+    if (success && has_fatal_recovery_error) {
+        m_fatal_recovery_pending = true;
+        setErrorState(true);
+        setStartupError(pending_errors);
+        Q_EMIT nodeInitialized();
+        return;
+    }
     if (success && (m_shutdown_requested || shutdown_requested)) {
         requestShutdown();
         return;
@@ -681,13 +734,15 @@ void NodeModel::initializeResult(bool success, interfaces::BlockAndHeaderTipInfo
         }
         setErrorState(true);
         refreshStatus();
-        QString startup_error{m_startup_error_messages.isEmpty() ? tr("Node initialization failed.") : m_startup_error_messages.join(QStringLiteral("\n\n"))};
+        QString startup_error{m_startup_error_messages.isEmpty() ? tr("Node initialization failed.") : pending_errors};
         if (!m_startup_warning_messages.isEmpty()) {
             startup_error = tr("Startup warnings:") + QStringLiteral("\n") + m_startup_warning_messages.join(QStringLiteral("\n\n")) + QStringLiteral("\n\n") + startup_error;
         }
         m_startup_warning_messages.clear();
         setStartupError(startup_error);
-        if (shutdown_requested) {
+        if (canReindexToRecover() || canDisableBlockFilterIndexToRecover()) {
+            m_fatal_recovery_pending = true;
+        } else if (shutdown_requested) {
             requestShutdown();
         }
     } else {
@@ -892,8 +947,8 @@ void NodeModel::enqueueRuntimeDialogOnGui(const std::shared_ptr<RuntimeDialogReq
         request->resolve(false);
         return;
     }
-    if (!m_runtime_dialogs_enabled && !request->question) {
-        if (request->style & CClientUIInterface::ICON_WARNING) {
+    if (!request->question) {
+        if (!m_runtime_dialogs_enabled && (request->style & CClientUIInterface::ICON_WARNING)) {
             recordStartupWarningMessage(request->message);
             request->resolve(false);
             return;
@@ -901,10 +956,19 @@ void NodeModel::enqueueRuntimeDialogOnGui(const std::shared_ptr<RuntimeDialogReq
         const bool single_button_error{
             (request->style & CClientUIInterface::ICON_ERROR) != 0 &&
             !HasMultipleRuntimeDialogButtons(RuntimeDialogButtons(request->style))};
-        if (!(request->style & CClientUIInterface::MODAL) || single_button_error) {
+        if (!m_runtime_dialogs_enabled && (!(request->style & CClientUIInterface::MODAL) || single_button_error)) {
             if (request->style & CClientUIInterface::ICON_ERROR) {
                 recordStartupErrorMessage(request->message);
             }
+            request->resolve(false);
+            return;
+        }
+        if (m_runtime_dialogs_enabled && single_button_error &&
+            (m_fatal_recovery_pending || IsFatalRecoveryErrorMessage(request->message))) {
+            m_fatal_recovery_pending = true;
+            recordStartupErrorMessage(request->message);
+            setErrorState(true);
+            setStartupError(m_startup_error_messages.join(QStringLiteral("\n\n")));
             request->resolve(false);
             return;
         }

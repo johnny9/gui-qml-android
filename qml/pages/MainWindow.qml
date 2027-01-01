@@ -389,6 +389,12 @@ ApplicationWindow {
             if (Qt.platform.pluginName !== "minimal") appWindow.raise()
             appWindow.requestActivate()
         }
+        function onStartupErrorChanged() {
+            if (ApplicationModels.nodeModel.startupError.length === 0) return
+            appWindow.showNormal()
+            if (Qt.platform.pluginName !== "minimal") appWindow.raise()
+            appWindow.requestActivate()
+        }
         function onRuntimeDialogVisibleChanged() {
             if (!ApplicationModels.nodeModel.runtimeDialogVisible) return
             appWindow.showNormal()

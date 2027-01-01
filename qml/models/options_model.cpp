@@ -13,6 +13,7 @@
 #include <qml/core_settings.h>
 #include <qml/datadir.h>
 #include <qml/guiconstants.h>
+#include <qml/guithread.h>
 #include <qml/models/settings_keys.h>
 #include <univalue.h>
 
@@ -411,7 +412,7 @@ void OptionsQmlModel::setBlockFilterIndex(bool enabled)
     }
 }
 
-void OptionsQmlModel::scheduleReindexOnRestart()
+void OptionsQmlModel::scheduleReindexOnRestart(bool shutdown_after)
 {
     if (!m_ready || m_stopping) return;
     if (!m_pending_reindex) {
@@ -420,10 +421,36 @@ void OptionsQmlModel::scheduleReindexOnRestart()
         Q_EMIT pendingReindexChanged();
         emitDirtySignals(before);
     }
-    m_preferences.post([](QSettings& settings) {
+    m_preferences.post([alive = m_alive, shutdown_after](QSettings& settings) {
         settings.setValue(QString::fromUtf8(SettingsKeys::PENDING_REINDEX), true);
         settings.sync();
+        if (shutdown_after) {
+            guithread::PostToGui([alive] {
+                if (auto* self = alive->load(std::memory_order_acquire)) {
+                    Q_EMIT self->reindexShutdownRequested();
+                }
+            });
+        }
     });
+}
+
+void OptionsQmlModel::enableBlockFilterIndexAndReindex(bool shutdown_after)
+{
+    if (!m_ready || m_stopping) return;
+    if (!canEditCoreSetting(QStringLiteral("blockfilterindex"))) return;
+    const auto before = dirtySections();
+    auto next = m_core_settings.values();
+    next.block_filter_index = true;
+    m_core_settings.applyPreviewValuesPreservingTouched(next, m_core_settings.statuses());
+    const bool posted = runCommand(
+        RuntimeNodeSettings::SaveCore(QStringLiteral("blockfilterindex"), next),
+        [this, shutdown_after](bool saved) {
+            if (!saved) return;
+            scheduleReindexOnRestart(shutdown_after);
+        });
+    if (!posted) return;
+    Q_EMIT blockFilterIndexChanged(true);
+    emitDirtySignals(before);
 }
 
 void OptionsQmlModel::setScriptThreads(int new_script_threads)

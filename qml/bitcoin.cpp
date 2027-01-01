@@ -1045,7 +1045,7 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
 #endif
     QObject::connect(&node_model, &NodeModel::requestedInitialize, &init_executor, &QmlInitExecutor::initialize);
     QObject::connect(&init_executor, &QmlInitExecutor::backendShutdownRequested,
-                     &node_model, &NodeModel::requestShutdown);
+                     &node_model, &NodeModel::handleBackendShutdownRequested);
     QObject::connect(&node_model, &NodeModel::requestedShutdown,
                      &shutdown_coordinator, &QmlShutdownCoordinator::requestShutdown);
     QObject::connect(&node_model, &NodeModel::fatalExitRequested, &app, [](int exit_code) {
@@ -1205,6 +1205,8 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
 
     OptionsQmlModel options_model(node_session, network_store);
     options_model_ptr = &options_model;
+    QObject::connect(&options_model, &OptionsQmlModel::reindexShutdownRequested,
+                     &node_model, &NodeModel::requestShutdown);
     shutdown_coordinator.addBeforeInterruptParticipant(&options_model, &OptionsQmlModel::shutdownFinished,
                                         [&] { options_model.beginShutdown(); });
 #ifdef ENABLE_WALLET

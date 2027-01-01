@@ -11,7 +11,7 @@ function(bitcoin_qml_configure_android_target target)
     get_directory_property(${var} DIRECTORY "${PROJECT_SOURCE_DIR}/bitcoin" DEFINITION ${var})
   endforeach()
 
-  set(BITCOIN_ANDROID_RELEASE_NUMBER "5" CACHE STRING "Android fork release sequence number")
+  set(BITCOIN_ANDROID_RELEASE_NUMBER "6" CACHE STRING "Android fork release sequence number")
   set(android_version_name "${CLIENT_VERSION_MAJOR}.${CLIENT_VERSION_MINOR}.${CLIENT_VERSION_BUILD}-android.${BITCOIN_ANDROID_RELEASE_NUMBER}")
   math(EXPR default_android_version_code
     "${CLIENT_VERSION_MAJOR} * 10000 + ${CLIENT_VERSION_MINOR} * 100 + ${CLIENT_VERSION_BUILD} + ${BITCOIN_ANDROID_RELEASE_NUMBER} - 1"

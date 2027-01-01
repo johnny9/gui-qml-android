@@ -132,7 +132,8 @@ public:
     bool blockFilterIndex() const { return m_core_settings.values().block_filter_index; }
     void setBlockFilterIndex(bool enabled);
     bool pendingReindex() const { return m_pending_reindex; }
-    Q_INVOKABLE void scheduleReindexOnRestart();
+    Q_INVOKABLE void scheduleReindexOnRestart(bool shutdown_after = false);
+    Q_INVOKABLE void enableBlockFilterIndexAndReindex(bool shutdown_after = false);
     int scriptThreads() const { return m_script_threads; }
     void setScriptThreads(int new_script_threads);
     Q_INVOKABLE QString commitScriptThreads(const QString& text, const QString& locale_name);
@@ -233,6 +234,7 @@ Q_SIGNALS:
     void connectionSettingsDirtyChanged();
     void storageSettingsDirtyChanged();
     void pendingReindexChanged();
+    void reindexShutdownRequested();
     void developerSettingsDirtyChanged();
     void mempoolSettingsDirtyChanged();
     void restartRequiredChanged();

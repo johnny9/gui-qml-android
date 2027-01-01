@@ -154,6 +154,7 @@ private Q_SLOTS:
     void initializationFailureRequestsShutdownWhenCoreWasInterrupted();
     void initializationFailureWithoutCoreInterruptOnlySetsErrorState();
     void prunedIndexStartupErrorExposesRecoveryActions();
+    void postInitPrunedIndexFailureKeepsFatalPopupInteractive();
     void initializationSuccessDuringCoreShutdownSkipsReadyState();
     void shutdownUnsubscribesCoreSignalsBeforeDrained();
     void nodeNotificationHandlersUpdateModelThroughQueuedSignals();
@@ -2779,6 +2780,127 @@ void NodeModelTests::prunedIndexStartupErrorExposesRecoveryActions()
 
     model.scheduleReindexAndShutdown();
     QCOMPARE(reindex_calls, 1);
+}
+
+void NodeModelTests::postInitPrunedIndexFailureKeepsFatalPopupInteractive()
+{
+    MockNode node;
+    MempoolState mempool;
+    interfaces::Node::MessageBoxFn message_box_fn;
+    ConfigureNodeModelDefaults(node);
+    ConfigureMempoolGetters(node, mempool);
+    node.handle_message_box_fn = [&](interfaces::Node::MessageBoxFn fn) {
+        message_box_fn = std::move(fn);
+        return MakeNoopHandler();
+    };
+    TestNodeSession ts{node};
+    NodeModel model{ts.session};
+    const auto drain = qScopeGuard([&] { DrainNodeModel(model); });
+    WaitForInitialMempoolRefresh(mempool);
+    QVERIFY(message_box_fn);
+
+    int disable_calls{0};
+    int reindex_calls{0};
+    model.setPrunedIndexRecoveryHandlers(
+        [&] { ++disable_calls; return true; },
+        [&] { ++reindex_calls; return true; },
+        /*can_disable_block_filter_index=*/true);
+
+    // Normal backend shutdown before any fatal error exits immediately.
+    QSignalSpy shutdown_spy{&model, &NodeModel::requestedShutdown};
+    {
+        MockNode normal_node;
+        MempoolState normal_mempool;
+        ConfigureNodeModelDefaults(normal_node);
+        ConfigureMempoolGetters(normal_node, normal_mempool);
+        TestNodeSession normal_ts{normal_node};
+        NodeModel normal_model{normal_ts.session};
+        const auto normal_drain = qScopeGuard([&] { DrainNodeModel(normal_model); });
+        WaitForInitialMempoolRefresh(normal_mempool);
+        QSignalSpy normal_shutdown_spy{&normal_model, &NodeModel::requestedShutdown};
+        normal_model.handleBackendShutdownRequested();
+        QCOMPARE(normal_shutdown_spy.count(), 1);
+    }
+
+    // Replicate b-loadblk failure AFTER AppInitMain returned true.
+    model.initializeResult(true, {});
+    QSignalSpy runtime_dialog_spy{&model, &NodeModel::runtimeDialogChanged};
+
+    const std::string pruned_error{
+        "basic block filter index best block of the index goes beyond pruned data (including undo data). "
+        "Please disable the index or reindex (which will download the whole blockchain again)"};
+    const std::string abort_error{
+        "A fatal internal error occurred, see debug.log for details: Failed to start indexes, shutting down…"};
+
+    std::atomic<bool> finished{false};
+    std::thread worker([&] {
+        message_box_fn(bilingual_str{pruned_error, pruned_error}, CClientUIInterface::MSG_ERROR);
+        message_box_fn(bilingual_str{abort_error, abort_error}, CClientUIInterface::MSG_ERROR);
+        finished = true;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(finished.load(), ASYNC_TIMEOUT_MS);
+    worker.join();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, ASYNC_TIMEOUT_MS);
+
+    QCOMPARE(runtime_dialog_spy.count(), 0);
+    QVERIFY(!model.runtimeDialogVisible());
+    QVERIFY(model.errorState());
+    QVERIFY(model.startupError().contains(QString::fromStdString(pruned_error)));
+    QVERIFY(model.startupError().contains(QString::fromStdString(abort_error)));
+    QVERIFY(model.canReindexToRecover());
+    QVERIFY(model.canDisableBlockFilterIndexToRecover());
+
+    // Backend shutdown polling must NOT dismiss the recovery popup.
+    model.handleBackendShutdownRequested();
+    QCOMPARE(shutdown_spy.count(), 0);
+
+    // User chooses Reindex on next start -> handler runs and shutdown proceeds.
+    model.scheduleReindexAndShutdown();
+    QCOMPARE(reindex_calls, 1);
+    QCOMPARE(disable_calls, 0);
+    QCOMPARE(shutdown_spy.count(), 1);
+
+    // Also cover the fast race where b-loadblk emits the pruned error AND
+    // requests shutdown BEFORE initializeResult(true, ..., shutdown_requested=true) runs.
+    MockNode race_node;
+    MempoolState race_mempool;
+    interfaces::Node::MessageBoxFn race_message_box_fn;
+    ConfigureNodeModelDefaults(race_node);
+    ConfigureMempoolGetters(race_node, race_mempool);
+    race_node.handle_message_box_fn = [&](interfaces::Node::MessageBoxFn fn) {
+        race_message_box_fn = std::move(fn);
+        return MakeNoopHandler();
+    };
+    TestNodeSession race_ts{race_node};
+    NodeModel race_model{race_ts.session, false};
+    const auto race_drain = qScopeGuard([&] { DrainNodeModel(race_model); });
+    QTRY_VERIFY_WITH_TIMEOUT(static_cast<bool>(race_message_box_fn), ASYNC_TIMEOUT_MS);
+    int race_reindex_calls{0};
+    race_model.setPrunedIndexRecoveryHandlers(
+        [] { return true; },
+        [&] { ++race_reindex_calls; return true; },
+        /*can_disable_block_filter_index=*/true);
+    QSignalSpy race_shutdown_spy{&race_model, &NodeModel::requestedShutdown};
+    std::atomic<bool> race_finished{false};
+    std::thread race_worker([&] {
+        race_message_box_fn(bilingual_str{pruned_error, pruned_error}, CClientUIInterface::MSG_ERROR);
+        race_message_box_fn(bilingual_str{abort_error, abort_error}, CClientUIInterface::MSG_ERROR);
+        race_finished = true;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(race_finished.load(), ASYNC_TIMEOUT_MS);
+    race_worker.join();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, ASYNC_TIMEOUT_MS);
+
+    race_model.initializeResult(true, {}, /*initial_block_download=*/false, /*shutdown_requested=*/true);
+    QCOMPARE(race_shutdown_spy.count(), 0);
+    QVERIFY(race_model.errorState());
+    QVERIFY(race_model.canReindexToRecover());
+    QVERIFY(race_model.canDisableBlockFilterIndexToRecover());
+    race_model.handleBackendShutdownRequested();
+    QCOMPARE(race_shutdown_spy.count(), 0);
+    race_model.scheduleReindexAndShutdown();
+    QCOMPARE(race_reindex_calls, 1);
+    QCOMPARE(race_shutdown_spy.count(), 1);
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

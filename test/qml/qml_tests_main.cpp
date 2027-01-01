@@ -4834,6 +4834,7 @@ class MockOptionsModel : public QObject
     Q_PROPERTY(bool connectionSettingsDirty MEMBER m_connection_settings_dirty NOTIFY connectionSettingsDirtyChanged)
     Q_PROPERTY(bool storageSettingsDirty MEMBER m_storage_settings_dirty NOTIFY storageSettingsDirtyChanged)
     Q_PROPERTY(bool pendingReindex MEMBER m_pending_reindex NOTIFY pendingReindexChanged)
+    Q_PROPERTY(int reindexShutdownCalls MEMBER m_reindex_shutdown_calls NOTIFY reindexShutdownCallsChanged)
     Q_PROPERTY(bool developerSettingsDirty MEMBER m_developer_settings_dirty NOTIFY developerSettingsDirtyChanged)
     Q_PROPERTY(bool mempoolSettingsDirty MEMBER m_mempool_settings_dirty NOTIFY mempoolSettingsDirtyChanged)
     Q_PROPERTY(bool proxySettingsDirty MEMBER m_proxy_settings_dirty NOTIFY proxySettingsDirtyChanged)
@@ -4911,6 +4912,7 @@ public:
     bool m_connection_settings_dirty{false};
     bool m_storage_settings_dirty{false};
     bool m_pending_reindex{false};
+    int m_reindex_shutdown_calls{0};
     bool m_developer_settings_dirty{false};
     bool m_mempool_settings_dirty{false};
     bool m_proxy_settings_dirty{false};
@@ -5060,7 +5062,7 @@ public:
     void setPruneSizeGB(int value) { m_core_settings.setPruneSizeGB(value); }
     bool blockFilterIndex() const { return m_core_settings.blockFilterIndex(); }
     void setBlockFilterIndex(bool value) { m_core_settings.setBlockFilterIndex(value); }
-    Q_INVOKABLE void scheduleReindexOnRestart()
+    Q_INVOKABLE void scheduleReindexOnRestart(bool shutdown_after = false)
     {
         if (!m_pending_reindex) {
             m_pending_reindex = true;
@@ -5070,6 +5072,16 @@ public:
             m_storage_settings_dirty = true;
             Q_EMIT storageSettingsDirtyChanged();
         }
+        if (shutdown_after) {
+            ++m_reindex_shutdown_calls;
+            Q_EMIT reindexShutdownCallsChanged();
+            Q_EMIT reindexShutdownRequested();
+        }
+    }
+    Q_INVOKABLE void enableBlockFilterIndexAndReindex(bool shutdown_after = false)
+    {
+        m_core_settings.setBlockFilterIndex(true);
+        scheduleReindexOnRestart(shutdown_after);
     }
     int prunedStorageRequiredGB() const { return pruneSizeGB() + m_assumed_chainstate_size + (blockFilterIndex() ? m_assumed_block_filter_index_size : 0); }
     int selectedStorageRequiredGB() const { return m_existing_profile ? storageMinimumRequiredGB() : (prune() ? prunedStorageRequiredGB() : fullStorageRequiredGB()); }
@@ -5292,6 +5304,8 @@ Q_SIGNALS:
     void connectionSettingsDirtyChanged();
     void storageSettingsDirtyChanged();
     void pendingReindexChanged();
+    void reindexShutdownCallsChanged();
+    void reindexShutdownRequested();
     void developerSettingsDirtyChanged();
     void mempoolSettingsDirtyChanged();
     void proxySettingsDirtyChanged();
@@ -5367,6 +5381,8 @@ class MockNodeModel : public QObject
     Q_PROPERTY(bool fatalException MEMBER m_fatal_exception NOTIFY fatalExceptionChanged)
     Q_PROPERTY(bool canReindexToRecover READ canReindexToRecover NOTIFY startupErrorChanged)
     Q_PROPERTY(bool canDisableBlockFilterIndexToRecover READ canDisableBlockFilterIndexToRecover NOTIFY startupErrorChanged)
+    Q_PROPERTY(bool blocksAlreadyPruned READ blocksAlreadyPruned NOTIFY pruneStatusChanged)
+    Q_PROPERTY(int pruneHeight MEMBER m_prune_height NOTIFY pruneStatusChanged)
     Q_PROPERTY(int disableBlockFilterRecoveryCalls MEMBER m_disable_block_filter_recovery_calls NOTIFY recoveryCallsChanged)
     Q_PROPERTY(int scheduleReindexRecoveryCalls MEMBER m_schedule_reindex_recovery_calls NOTIFY recoveryCallsChanged)
     Q_PROPERTY(QString warnings MEMBER m_warnings NOTIFY warningsChanged)
@@ -5421,6 +5437,9 @@ public:
     QString m_startup_error;
     int m_disable_block_filter_recovery_calls{0};
     int m_schedule_reindex_recovery_calls{0};
+    int m_prune_height{0};
+    bool blocksAlreadyPruned() const { return m_prune_height > 0; }
+    Q_INVOKABLE void refreshPruneStatus() {}
     bool m_fatal_exception{false};
     QString m_warnings;
     QStringList m_warning_list;
@@ -5622,6 +5641,7 @@ Q_SIGNALS:
     void peerActionStateChanged();
     void peerActionCallsChanged();
     void recoveryCallsChanged();
+    void pruneStatusChanged();
 };
 
 class MockPeerTableModel : public QObject

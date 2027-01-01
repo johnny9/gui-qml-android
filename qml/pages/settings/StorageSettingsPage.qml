@@ -18,13 +18,22 @@ SettingsPage {
 
     required property var settingsModel
     property var snapshotModelRef: ApplicationModels.snapshotModel
+    property var nodeModelRef: ApplicationModels.nodeModel
     property bool onboarding: false
+    readonly property bool blocksAlreadyPruned: !root.onboarding && !!root.nodeModelRef && root.nodeModelRef.blocksAlreadyPruned
+    readonly property int pruneHeight: (!root.onboarding && root.nodeModelRef) ? root.nodeModelRef.pruneHeight : 0
     property CoreSettingsModel coreSettingsModel: settingsModel.coreSettings
     readonly property CoreSettingEntryModel pruneSetting: coreSettingsModel.entry("prune")
     readonly property CoreSettingEntryModel blockFilterIndexSetting: coreSettingsModel.entry("blockfilterindex")
     property string pruneTargetError: ""
 
     signal pruneTargetCommitted(int target)
+
+    Component.onCompleted: {
+        if (!root.onboarding && root.nodeModelRef && root.nodeModelRef.refreshPruneStatus) {
+            root.nodeModelRef.refreshPruneStatus()
+        }
+    }
 
     function resetPruneTarget() {
         pruneTargetRow.reset()
@@ -98,7 +107,9 @@ SettingsPage {
                 : !root.blockFilterIndexSetting.enabled && root.pruneSetting.enabled
                     ? (root.onboarding
                         ? qsTr("Turning this off saves space, but pruned wallets will not be able to recover older transaction history.")
-                        : qsTr("If blocks have already been pruned, turning this back on may require reindexing after restart."))
+                        : root.blocksAlreadyPruned
+                            ? qsTr("Blocks before height %1 are already pruned. Turning this on requires reindexing.").arg(root.pruneHeight)
+                            : qsTr("If blocks have already been pruned, turning this back on may require reindexing after restart."))
                     : ""
             enabled: root.blockFilterIndexSetting.canEdit
             switchObjectName: "blockFilterIndexSwitch"
@@ -107,6 +118,9 @@ SettingsPage {
             onToggled: {
                 if (checked && !root.onboarding && root.pruneSetting.enabled && !root.blockFilterIndexSetting.enabled) {
                     checked = Qt.binding(function() { return root.blockFilterIndexSetting.enabled })
+                    if (root.nodeModelRef && root.nodeModelRef.refreshPruneStatus) {
+                        root.nodeModelRef.refreshPruneStatus()
+                    }
                     enableBlockFilterConfirmationPopup.open()
                 } else {
                     root.blockFilterIndexSetting.enabled = checked
@@ -208,16 +222,22 @@ SettingsPage {
         objectName: "enableBlockFilterConfirmationPopup"
         parent: Overlay.overlay
         confirmOnReturn: false
-        title: qsTr("Enable compact block filters?")
-        message: qsTr("If older blocks have already been pruned, building compact block filters requires reindexing and downloading the blockchain again after restarting.")
+        title: root.blocksAlreadyPruned
+            ? qsTr("Reindex required for compact block filters")
+            : qsTr("Enable compact block filters?")
+        message: root.blocksAlreadyPruned
+            ? qsTr("Blocks before height %1 have already been pruned. Enabling compact block filters requires reindexing and downloading the blockchain again. Your wallets are preserved.").arg(root.pruneHeight)
+            : qsTr("If older blocks have already been pruned, building compact block filters requires reindexing and downloading the blockchain again after restarting.")
 
         AlertAction {
+            id: enableBlockFilterCancelAction
             text: qsTr("Cancel")
             role: AlertAction.Cancel
             buttonObjectName: "enableBlockFilterCancel"
         }
 
         AlertAction {
+            id: enableBlockFilterConfirmAction
             text: qsTr("Enable")
             role: AlertAction.Normal
             buttonObjectName: "enableBlockFilterConfirm"
@@ -225,14 +245,26 @@ SettingsPage {
         }
 
         AlertAction {
-            text: qsTr("Enable & reindex")
-            role: AlertAction.Destructive
+            id: enableBlockFilterReindexConfirmAction
+            text: root.blocksAlreadyPruned
+                ? qsTr("Enable & reindex on next start")
+                : qsTr("Enable & reindex")
+            role: root.blocksAlreadyPruned ? AlertAction.Normal : AlertAction.Destructive
             buttonObjectName: "enableBlockFilterReindexConfirm"
-            onTriggered: {
-                root.blockFilterIndexSetting.enabled = true
-                root.settingsModel.scheduleReindexOnRestart()
-            }
+            onTriggered: root.settingsModel.enableBlockFilterIndexAndReindex(false)
         }
+
+        AlertAction {
+            id: enableBlockFilterReindexShutdownAction
+            text: qsTr("Enable, reindex & shut down")
+            role: AlertAction.Destructive
+            buttonObjectName: "enableBlockFilterReindexShutdown"
+            onTriggered: root.settingsModel.enableBlockFilterIndexAndReindex(true)
+        }
+
+        actionList: root.blocksAlreadyPruned
+            ? [enableBlockFilterCancelAction, enableBlockFilterReindexConfirmAction, enableBlockFilterReindexShutdownAction]
+            : [enableBlockFilterCancelAction, enableBlockFilterConfirmAction, enableBlockFilterReindexConfirmAction]
     }
 
     AlertPopup {
@@ -251,9 +283,16 @@ SettingsPage {
 
         AlertAction {
             text: qsTr("Reindex on next start")
-            role: AlertAction.Destructive
+            role: AlertAction.Normal
             buttonObjectName: "reindexConfirmationConfirm"
-            onTriggered: root.settingsModel.scheduleReindexOnRestart()
+            onTriggered: root.settingsModel.scheduleReindexOnRestart(false)
+        }
+
+        AlertAction {
+            text: qsTr("Reindex & shut down")
+            role: AlertAction.Destructive
+            buttonObjectName: "reindexConfirmationShutdown"
+            onTriggered: root.settingsModel.scheduleReindexOnRestart(true)
         }
     }
 

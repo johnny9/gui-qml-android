@@ -1811,7 +1811,43 @@ TestCase {
             tryCompare(reindexPopup, "visible", false)
             compare(optionsModel.pendingReindex, true)
             compare(reindexRow.supportingText, "Scheduled for next restart.")
+
+            // When blocks are already pruned, enabling compact block filters requires
+            // reindexing and hides the bare Enable button.
+            optionsModel.clearCoreSettingStatusesForTest()
+            entry.enabled = false
+            pruneEntry.enabled = true
+            optionsModel.pendingReindex = false
+            optionsModel.reindexShutdownCalls = 0
+            nodeModel.pruneHeight = 500
+            verify(row.supportingText.indexOf("500") !== -1)
+            toggle.toggle()
+            toggle.toggled()
+            tryCompare(popup, "opened", true)
+            compare(popup.title, "Reindex required for compact block filters")
+            verify(popup.message.indexOf("500") !== -1)
+            compare(findChild(popup.contentItem, "enableBlockFilterConfirm"), null)
+            verify(findChild(popup.contentItem, "enableBlockFilterReindexConfirm") !== null)
+            verify(findChild(popup.contentItem, "enableBlockFilterReindexShutdown") !== null)
+            findChild(popup.contentItem, "enableBlockFilterReindexConfirm").clicked()
+            tryCompare(popup, "visible", false)
+            compare(entry.enabled, true)
+            compare(optionsModel.pendingReindex, true)
+            compare(optionsModel.reindexShutdownCalls, 0)
+
+            entry.enabled = false
+            optionsModel.pendingReindex = false
+            toggle.toggle()
+            toggle.toggled()
+            tryCompare(popup, "opened", true)
+            findChild(popup.contentItem, "enableBlockFilterReindexShutdown").clicked()
+            tryCompare(popup, "visible", false)
+            compare(entry.enabled, true)
+            compare(optionsModel.pendingReindex, true)
+            compare(optionsModel.reindexShutdownCalls, 1)
         } finally {
+            nodeModel.pruneHeight = 0
+            optionsModel.reindexShutdownCalls = 0
             optionsModel.clearCoreSettingStatusesForTest()
             entry.enabled = previous
             pruneEntry.enabled = previousPrune
