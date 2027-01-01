@@ -486,6 +486,14 @@ void WalletPayment::setAvailable(bool available)
     m_available = available;
 }
 
+void WalletPayment::setSpendingAllowedFn(std::function<bool()> fn)
+{
+    m_spending_allowed = std::move(fn);
+    if (m_imported_psbt_model) {
+        m_imported_psbt_model->setSpendingAllowedFn(m_spending_allowed);
+    }
+}
+
 void WalletPayment::clearSavedPsbtDraft()
 {
     m_saved_psbt_draft.reset();
@@ -576,6 +584,9 @@ bool WalletPayment::prepare(const Request& request, std::optional<SecureString> 
     clearTransactionStatus();
     if (m_session && !available()) {
         return fail_sync(tr("This wallet is closing."));
+    }
+    if (m_spending_allowed && !m_spending_allowed()) {
+        return fail_sync(tr("Finish wallet history recovery before spending."));
     }
     if (m_transaction_operation != TransactionOperation::Idle) {
         return fail_sync(tr("Another transaction operation is already in progress."));
@@ -791,6 +802,12 @@ void WalletPayment::rejectStalePreparedPayment()
 
 bool WalletPayment::approveExternalSignerTransaction()
 {
+    if (m_spending_allowed && !m_spending_allowed()) {
+        const QString err = tr("Finish wallet history recovery before spending.");
+        setExternalSignerApprovalState(ExternalSignerApprovalState::ExternalSignerFailed, err);
+        Q_EMIT externalSignerApprovalFailed(err, false);
+        return false;
+    }
     if (m_transaction_operation != TransactionOperation::Idle) {
         Q_EMIT externalSignerApprovalFailed(tr("Another transaction operation is already in progress."), false);
         return false;
@@ -1054,6 +1071,9 @@ bool WalletPayment::broadcastCurrentTransaction()
     if (m_session && !available()) {
         return fail_sync(tr("This wallet is closing."));
     }
+    if (m_spending_allowed && !m_spending_allowed()) {
+        return fail_sync(tr("Finish wallet history recovery before spending."));
+    }
     if (m_transaction_operation != TransactionOperation::Idle) {
         return fail_sync(m_transaction_operation == TransactionOperation::Broadcasting
             ? tr("A transaction broadcast is already in progress.")
@@ -1140,6 +1160,9 @@ bool WalletPayment::sendTransactionInternal(std::optional<SecureString> passphra
     clearTransactionStatus();
     if (m_session && !available()) {
         return fail_sync(tr("This wallet is closing."));
+    }
+    if (m_spending_allowed && !m_spending_allowed()) {
+        return fail_sync(tr("Finish wallet history recovery before spending."));
     }
     if (m_transaction_operation != TransactionOperation::Idle) {
         return fail_sync(tr("Another transaction operation is already in progress."));

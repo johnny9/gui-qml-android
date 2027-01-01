@@ -20,6 +20,7 @@
 #include <qml/models/peerlistmodel.h>
 #include <qml/models/peerlistsortproxy.h>
 #include <qml/models/rpcconsolemodel.h>
+#include <qml/models/snapshotmodel.h>
 #include <qml/models/walletlistmodel.h>
 #include <qml/paymenturihandler.h>
 #include <qml/quithandler.h>
@@ -45,6 +46,7 @@ class ApplicationModels : public QObject
     Q_PROPERTY(BanListModel* banListModel READ banListModel CONSTANT)
     Q_PROPERTY(DebugLogModel* debugLogModel READ debugLogModel CONSTANT)
     Q_PROPERTY(RpcConsoleModel* rpcConsoleModel READ rpcConsoleModel CONSTANT)
+    Q_PROPERTY(SnapshotModel* snapshotModel READ snapshotModel CONSTANT)
     Q_PROPERTY(WalletManager* walletManager READ walletManager CONSTANT)
     Q_PROPERTY(WalletListModel* walletListModel READ walletListModel CONSTANT)
     Q_PROPERTY(ExternalSignerModel* externalSignerModel READ externalSignerModel CONSTANT)
@@ -69,6 +71,7 @@ public:
     BanListModel* banListModel() const { return m_context ? m_context->contextProperty(QStringLiteral("banListModel")).value<BanListModel*>() : nullptr; }
     DebugLogModel* debugLogModel() const { return m_context ? m_context->contextProperty(QStringLiteral("debugLogModel")).value<DebugLogModel*>() : nullptr; }
     RpcConsoleModel* rpcConsoleModel() const { return m_context ? m_context->contextProperty(QStringLiteral("rpcConsoleModel")).value<RpcConsoleModel*>() : nullptr; }
+    SnapshotModel* snapshotModel() const { return m_context ? m_context->contextProperty(QStringLiteral("snapshotModel")).value<SnapshotModel*>() : nullptr; }
     WalletManager* walletManager() const { return m_context ? m_context->contextProperty(QStringLiteral("walletManager")).value<WalletManager*>() : nullptr; }
     WalletListModel* walletListModel() const { return m_context ? m_context->contextProperty(QStringLiteral("walletListModel")).value<WalletListModel*>() : nullptr; }
     ExternalSignerModel* externalSignerModel() const { return m_context ? m_context->contextProperty(QStringLiteral("externalSignerModel")).value<ExternalSignerModel*>() : nullptr; }

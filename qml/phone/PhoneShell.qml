@@ -26,6 +26,7 @@ Page {
         && ApplicationModels.walletManager !== null
         && ApplicationModels.walletManager.isWalletLoaded
         ? ApplicationModels.walletManager.selectedWallet : null
+    readonly property WalletHistoryRecoveryController compactFilterRecovery: root.activeWallet ? root.activeWallet.compactFilterRecovery : null
     readonly property WalletView activeView: {
         walletViews.count
         return root.viewForWallet(root.activeWallet)
@@ -202,6 +203,7 @@ Page {
     }
 
     function openSend() {
+        if (root.activeWallet !== null && root.activeWallet.historyIncomplete) return
         if (root.walletEnabled) root.showWalletTab(WalletView.Send)
     }
 
@@ -275,6 +277,12 @@ Page {
         }
         if (migrationPassphrasePopup.visible && !migrationPassphrasePopup.busy) {
             migrationPassphrasePopup.close()
+            return true
+        }
+        if (snapshotStatusBanner.handleBack()) {
+            return true
+        }
+        if (walletHistoryRecoveryBanner.handleBack()) {
             return true
         }
         if (root.activeTab === "node" && phoneNodePage.handleBack()) {
@@ -388,117 +396,156 @@ Page {
     contentItem: Item {
         clip: true
 
+        ColumnLayout {
+            id: phoneBannerSlot
+            objectName: "phoneBannerSlot"
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: 0
+            z: 1
+
+            SnapshotStatusBanner {
+                id: snapshotStatusBanner
+                objectName: "phoneSnapshotStatusBanner"
+                Layout.fillWidth: true
+                horizontalInset: Theme.space.pageCompact
+                verticalInset: Theme.space.s
+            }
+
+            WalletHistoryRecovery {
+                id: walletHistoryRecoveryBanner
+                Layout.fillWidth: true
+                recovery: root.compactFilterRecovery
+                visible: root.walletEnabled
+                    && ApplicationModels.walletManager !== null
+                    && ApplicationModels.walletManager.isWalletLoaded
+                    && root.compactFilterRecovery !== null
+                    && root.compactFilterRecovery.visible
+            }
+        }
+
         Item {
-            id: walletViewsHost
-            objectName: "phoneWalletViewsHost"
-            anchors.fill: parent
-            visible: root.walletTabSelected && root.activeView !== null
-
-            Repeater {
-                id: walletViews
-                model: root.walletEnabled && ApplicationModels.walletManager !== null
-                    ? ApplicationModels.walletManager.openWalletsModel : null
-
-                WalletView {
-                    id: walletView
-                    anchors.fill: parent
-                    navigationController: root.navigationController
-                    active: walletView.wallet === root.activeWallet
-                    visible: walletView.active
-                    settingsHost: root.walletSettingsHost
-                    focusFallback: root
-                    onTabRequested: function(tab) {
-                        if (walletView.active) root.showWalletTab(tab)
-                    }
-                    onSettingsRequested: {
-                        if (walletView.active) root.showSettingsSection("wallet")
-                    }
-                    onWalletSelectionRequested: root.openWalletSelection()
-                }
-            }
-        }
-
-        StackLayout {
-            id: emptyWalletPages
-            objectName: "phoneEmptyWalletPages"
-            anchors.fill: parent
-            visible: root.walletTabSelected && root.activeView === null
-            currentIndex: root.activeTab === "send" ? 1 : (root.activeTab === "receive" ? 2 : 0)
-
-            PhoneActivityPage {
-                wallet: null
-                loading: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
-                noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && ApplicationModels.walletManager.noWalletsFound
-                actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && !ApplicationModels.walletManager.walletImportInProgress
-                onAddWalletRequested: root.addWallet()
-                onOpenWalletSelectionRequested: root.openWalletSelection()
-            }
-
-            PhoneSendPage {
-                wallet: null
-                loading: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
-                noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && ApplicationModels.walletManager.noWalletsFound
-                actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && !ApplicationModels.walletManager.walletImportInProgress
-                onAddWalletRequested: root.addWallet()
-                onOpenWalletSelectionRequested: root.openWalletSelection()
-            }
-
-            PhoneReceivePage {
-                wallet: null
-                loading: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
-                noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && ApplicationModels.walletManager.noWalletsFound
-                actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
-                    && !ApplicationModels.walletManager.walletImportInProgress
-                onAddWalletRequested: root.addWallet()
-                onOpenWalletSelectionRequested: root.openWalletSelection()
-            }
-        }
-
-        StackLayout {
-            id: sharedPages
-            objectName: "phoneSharedPages"
-            anchors.fill: parent
-            visible: !root.walletTabSelected
-            currentIndex: root.activeTab === "peers" ? 1 : (root.activeTab === "settings" ? 2 : 0)
-
-            PhoneNodePage {
-                id: phoneNodePage
-                walletEnabled: root.walletEnabled
-                renderingActive: root.visible && root.activeTab === "node"
-                onPeersRequested: root.openPeers()
-            }
-
-            PeersView {
-                id: nodeOnlyPeersView
-                objectName: "phonePeersView"
-                showHeader: false
-                showBackButton: false
-            }
+            id: phoneContentHost
+            anchors.top: phoneBannerSlot.bottom
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            clip: true
 
             Item {
-                Loader {
-                    id: settingsLoader
-                    objectName: "phoneSettingsLoader"
-                    anchors.fill: parent
-                    property bool retainItem: false
+                id: walletViewsHost
+                objectName: "phoneWalletViewsHost"
+                anchors.fill: parent
+                visible: root.walletTabSelected && root.activeView !== null
 
-                    active: root.activeTab === "settings" || retainItem
-                    onLoaded: retainItem = true
-                    sourceComponent: PhoneSettingsPage {
-                        walletSettingsProvided: root.walletEnabled && root.activeView !== null
-                        activeWalletName: root.activeWallet ? root.activeWallet.name : ""
-                        activeWalletSettingsStack: root.activeView ? root.activeView.settingsStack : null
-                        onSelectWalletRequested: root.openWalletSelection()
-                        onWalletSettingsResetRequested: {
-                            if (root.activeView) root.activeView.settingsStack.resetToRoot()
+                Repeater {
+                    id: walletViews
+                    model: root.walletEnabled && ApplicationModels.walletManager !== null
+                        ? ApplicationModels.walletManager.openWalletsModel : null
+
+                    WalletView {
+                        id: walletView
+                        anchors.fill: parent
+                        navigationController: root.navigationController
+                        active: walletView.wallet === root.activeWallet
+                        visible: walletView.active
+                        settingsHost: root.walletSettingsHost
+                        focusFallback: root
+                        onTabRequested: function(tab) {
+                            if (walletView.active) root.showWalletTab(tab)
+                        }
+                        onSettingsRequested: {
+                            if (walletView.active) root.showSettingsSection("wallet")
+                        }
+                        onWalletSelectionRequested: root.openWalletSelection()
+                    }
+                }
+            }
+
+            StackLayout {
+                id: emptyWalletPages
+                objectName: "phoneEmptyWalletPages"
+                anchors.fill: parent
+                visible: root.walletTabSelected && root.activeView === null
+                currentIndex: root.activeTab === "send" ? 1 : (root.activeTab === "receive" ? 2 : 0)
+
+                PhoneActivityPage {
+                    wallet: null
+                    loading: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
+                    noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && ApplicationModels.walletManager.noWalletsFound
+                    actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && !ApplicationModels.walletManager.walletImportInProgress
+                    onAddWalletRequested: root.addWallet()
+                    onOpenWalletSelectionRequested: root.openWalletSelection()
+                }
+
+                PhoneSendPage {
+                    wallet: null
+                    loading: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
+                    noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && ApplicationModels.walletManager.noWalletsFound
+                    actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && !ApplicationModels.walletManager.walletImportInProgress
+                    onAddWalletRequested: root.addWallet()
+                    onOpenWalletSelectionRequested: root.openWalletSelection()
+                }
+
+                PhoneReceivePage {
+                    wallet: null
+                    loading: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && (!ApplicationModels.walletManager.initialized || ApplicationModels.walletManager.walletLoadInProgress)
+                    noWalletsFound: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && ApplicationModels.walletManager.noWalletsFound
+                    actionsEnabled: root.walletEnabled && ApplicationModels.walletManager !== null
+                        && !ApplicationModels.walletManager.walletImportInProgress
+                    onAddWalletRequested: root.addWallet()
+                    onOpenWalletSelectionRequested: root.openWalletSelection()
+                }
+            }
+
+            StackLayout {
+                id: sharedPages
+                objectName: "phoneSharedPages"
+                anchors.fill: parent
+                visible: !root.walletTabSelected
+                currentIndex: root.activeTab === "peers" ? 1 : (root.activeTab === "settings" ? 2 : 0)
+
+                PhoneNodePage {
+                    id: phoneNodePage
+                    walletEnabled: root.walletEnabled
+                    renderingActive: root.visible && root.activeTab === "node"
+                    showSnapshotBanner: false
+                    onPeersRequested: root.openPeers()
+                }
+
+                PeersView {
+                    id: nodeOnlyPeersView
+                    objectName: "phonePeersView"
+                    showHeader: false
+                    showBackButton: false
+                }
+
+                Item {
+                    Loader {
+                        id: settingsLoader
+                        objectName: "phoneSettingsLoader"
+                        anchors.fill: parent
+                        property bool retainItem: false
+
+                        active: root.activeTab === "settings" || retainItem
+                        onLoaded: retainItem = true
+                        sourceComponent: PhoneSettingsPage {
+                            walletSettingsProvided: root.walletEnabled && root.activeView !== null
+                            activeWalletName: root.activeWallet ? root.activeWallet.name : ""
+                            activeWalletSettingsStack: root.activeView ? root.activeView.settingsStack : null
+                            onSelectWalletRequested: root.openWalletSelection()
+                            onWalletSettingsResetRequested: {
+                                if (root.activeView) root.activeView.settingsStack.resetToRoot()
+                            }
                         }
                     }
                 }

@@ -85,6 +85,7 @@
 #include <qml/models/rpcconsolemodel.h>
 #include <qml/models/settings_keys.h>
 #include <qml/models/sendrecipient.h>
+#include <qml/models/snapshotmodel.h>
 #include <qml/models/walletdescriptorsmodel.h>
 #include <qml/models/walletlistmodel.h>
 #include <qml/models/walletqmlmodel.h>
@@ -93,6 +94,7 @@
 #include <qml/qmlfiledialog.h>
 #include <qml/networkstyle.h>
 #include <qml/util.h>
+#include <qml/wallethistoryrecoverycontroller.h>
 #include <qml/walletmanager.h>
 #ifdef ENABLE_TEST_AUTOMATION
 #include <qml/test/testbridge.h>
@@ -393,6 +395,7 @@ void RegisterQmlTypesOnce()
     qmlRegisterUncreatableType<PeerDetailsModel>("org.bitcoincore.qt", 1, 0, "PeerDetailsModel", "");
     qmlRegisterUncreatableType<DebugLogModel>("org.bitcoincore.qt", 1, 0, "DebugLogModel", "");
     qmlRegisterUncreatableType<RpcConsoleModel>("org.bitcoincore.qt", 1, 0, "RpcConsoleModel", "");
+    qmlRegisterUncreatableType<SnapshotModel>("org.bitcoincore.qt", 1, 0, "SnapshotModel", "Owned by the application");
     qmlRegisterUncreatableType<NodeModel>("org.bitcoincore.qt", 1, 0, "NodeModel", "Owned by the application");
     qmlRegisterType<PaymentUriController>("org.bitcoincore.qt", 1, 0, "PaymentUriController");
     qmlRegisterType<PeerSelectionController>("org.bitcoincore.qt", 1, 0, "PeerSelectionController");
@@ -420,6 +423,8 @@ void RegisterQmlTypesOnce()
     qmlRegisterUncreatableType<WalletPayment>("org.bitcoincore.qt", 1, 0, "WalletPayment", "Owned by WalletQmlModel");
     qmlRegisterUncreatableType<WalletQmlModel>("org.bitcoincore.qt", 1, 0, "WalletQmlModel",
                                                "WalletQmlModel cannot be instantiated from QML");
+    qmlRegisterUncreatableType<WalletHistoryRecoveryController>("org.bitcoincore.qt", 1, 0, "WalletHistoryRecoveryController",
+                                                                "WalletHistoryRecoveryController cannot be instantiated from QML");
     qmlRegisterUncreatableType<WalletQmlModelTransaction>("org.bitcoincore.qt", 1, 0, "WalletQmlModelTransaction",
                                                           "WalletQmlModelTransaction cannot be instantiated from QML");
     qmlRegisterUncreatableType<WalletListModel>("org.bitcoincore.qt", 1, 0, "WalletListModel",
@@ -765,13 +770,15 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
     AppMode app_mode = SetupAppMode();
     UrlOpener url_opener;
     BitcoinUriModel bitcoin_uri_model{thread_pool};
+    SnapshotModel snapshot_model;
     PreferencesStore global_store{thread_pool, QStringLiteral(QAPP_APP_NAME_DEFAULT "-global"),
                                   bootstrap_gui_settings.organization_name, bootstrap_gui_settings.format, bootstrap_gui_settings.scope};
     GlobalPreferences global_preferences;
     RegisterQmlTypesOnce();
-    const auto attach_app_engine = [this, &app_mode, &bitcoin_uri_model, &global_preferences](QQmlApplicationEngine& engine) {
+    const auto attach_app_engine = [this, &app_mode, &bitcoin_uri_model, &snapshot_model, &global_preferences](QQmlApplicationEngine& engine) {
         engine.rootContext()->setContextProperty(QStringLiteral("appMode"), &app_mode);
         engine.rootContext()->setContextProperty(QStringLiteral("bitcoinUriModel"), &bitcoin_uri_model);
+        engine.rootContext()->setContextProperty(QStringLiteral("snapshotModel"), &snapshot_model);
         engine.rootContext()->setContextProperty(QStringLiteral("globalPreferences"), &global_preferences);
         qmlEngineCreated(engine);
     };
@@ -957,6 +964,7 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
     setupChainQSettings(&app, chain_model.networkName());
 
     NodeSession node_session{thread_pool, *node};
+    snapshot_model.attachNode(node_session);
     PreferencesStore network_store{thread_pool};
 
     constexpr bool backend_ready{false};
@@ -1004,6 +1012,7 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
         // Stop settings persistence before disabling windows so focus loss on
         // an edited field during quit does not commit an unconfirmed draft.
         if (options_model_ptr) options_model_ptr->closeAdmission();
+        snapshot_model.closeAdmission();
         for (auto* window : QGuiApplication::allWindows()) {
             if (auto* quick_window = qobject_cast<QQuickWindow*>(window)) quick_window->contentItem()->setEnabled(false);
         }
@@ -1012,6 +1021,10 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
     });
     QObject::connect(&shutdown_coordinator, &QmlShutdownCoordinator::shutdownStarted,
                      &debug_log_model, &DebugLogModel::stop);
+    shutdown_coordinator.addParticipant(&snapshot_model, &SnapshotModel::drained,
+                                        [&] { snapshot_model.beginShutdown(); });
+    QObject::connect(&node_model, &NodeModel::chainStateReady,
+                     &snapshot_model, &SnapshotModel::backendInitialized);
 #ifdef ENABLE_WALLET
     if (wallet_manager) {
         shutdown_coordinator.addParticipant(wallet_manager.get(), &WalletManager::walletsDrained,
@@ -1119,6 +1132,8 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
                          });
         QObject::connect(wallet_manager.get(), &WalletManager::walletInfoChanged,
                          wallet_list_model.get(), &WalletListModel::setWalletInfo);
+        QObject::connect(wallet_manager.get(), &WalletManager::walletHistoryRecoveryChanged,
+                         wallet_list_model.get(), &WalletListModel::setHistoryIncomplete);
         QObject::connect(wallet_manager.get(), &WalletManager::walletDisplayNamesChanged,
                          wallet_list_model.get(), &WalletListModel::refreshDisplayNames);
         QObject::connect(wallet_list_model.get(), &WalletListModel::walletListChanged,

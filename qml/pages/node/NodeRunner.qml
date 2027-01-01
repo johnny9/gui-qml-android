@@ -17,6 +17,7 @@ Page {
     objectName: "nodeRunner"
     background: null
     clip: true
+    footer: SnapshotStatusBanner {}
     header: NavigationBar2 {
         rightItem: Item {
             implicitWidth: actionsRow.implicitWidth + 12

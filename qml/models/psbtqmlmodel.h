@@ -13,6 +13,7 @@
 #include <psbt.h>
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -64,6 +65,7 @@ public:
     void setError(const QString& error);
     void setMatchedTxid(const QString& txid);
     void setNodeSession(NodeSession* node_session) { m_node_session = node_session; }
+    void setSpendingAllowedFn(std::function<bool()> fn) { m_spending_allowed = std::move(fn); }
     void refreshState(const QString& status_override = {});
 
     static PartiallySignedTransaction VerificationCopy(interfaces::Wallet& wallet, PartiallySignedTransaction psbt);
@@ -82,6 +84,7 @@ Q_SIGNALS:
 private:
     std::shared_ptr<WalletSession> m_session;
     NodeSession* m_node_session{nullptr};
+    std::function<bool()> m_spending_allowed;
     std::unique_ptr<execution::AsyncTask> m_wallet_task;
     std::unique_ptr<PartiallySignedTransaction> m_psbt;
     QString m_status;

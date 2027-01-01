@@ -17,6 +17,7 @@ SettingsPage {
     showBackButton: false
 
     required property var settingsModel
+    property var snapshotModelRef: ApplicationModels.snapshotModel
     property bool onboarding: false
     property CoreSettingsModel coreSettingsModel: settingsModel.coreSettings
     readonly property CoreSettingEntryModel pruneSetting: coreSettingsModel.entry("prune")
@@ -104,6 +105,42 @@ SettingsPage {
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
+        }
+    }
+
+    FormSection {
+        Layout.fillWidth: true
+        visible: !root.onboarding && !!root.snapshotModelRef
+        //: Storage settings section for AssumeUTXO snapshots.
+        title: qsTr("Snapshots")
+        surfaceLevel: root.onboarding ? 1 : 0
+
+        ListRow {
+            objectName: "storageSnapshotRow"
+            Layout.fillWidth: true
+            //: Open the snapshot import flow from storage settings.
+            title: qsTr("Load a snapshot")
+            //: Explain the optional snapshot import action.
+            description: qsTr("Start from a recent set of unspent outputs while earlier blocks are verified in the background.")
+            //: Current snapshot import status in the storage settings list.
+            supportingText: !root.snapshotModelRef ? ""
+                : root.snapshotModelRef.state === "loading" ? qsTr("Loading snapshot")
+                : root.snapshotModelRef.state === "waiting" ? qsTr("Waiting for block headers")
+                : root.snapshotModelRef.state === "loaded" ? qsTr("Snapshot loaded")
+                : root.snapshotModelRef.state === "error" ? qsTr("Could not load snapshot") : ""
+            showDivider: false
+            showsDisclosureIndicator: true
+            onClicked: snapshotPopup.open()
+        }
+    }
+
+    OnboardingSettingsPopup {
+        id: snapshotPopup
+        objectName: "storageSnapshotPopup"
+        closeButtonObjectName: "storageSnapshotCloseButton"
+        initialPage: SettingsSnapshotLoad {
+            snapshotModelRef: root.snapshotModelRef
+            onBack: snapshotPopup.close()
         }
     }
 

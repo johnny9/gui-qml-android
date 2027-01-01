@@ -65,8 +65,15 @@ Item {
             motion.backToBlocks()
             return true
         }
-        if (current && (current.objectName === "onboardingStorageLocation"
-                || current.objectName === "onboardingConnection")) {
+        if (current && current.objectName === "onboardingConnection") {
+            const connectionPage = current as OnboardingConnection
+            if (connectionPage && connectionPage.handleBack()) {
+                return true
+            }
+            if (root.settingsModel && typeof root.settingsModel.cancelSubmission === "function") {
+                root.settingsModel.cancelSubmission()
+            }
+        } else if (current && current.objectName === "onboardingStorageLocation") {
             if (root.settingsModel && typeof root.settingsModel.cancelSubmission === "function") {
                 root.settingsModel.cancelSubmission()
             }

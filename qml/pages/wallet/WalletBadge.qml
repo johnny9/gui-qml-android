@@ -17,6 +17,7 @@ Button {
     property bool loading: false
     property bool noWalletLoaded: false
     property bool noWalletsFound: false
+    property bool historyIncomplete: false
     property int keySchemeKind: WalletQmlModel.SingleKey
     property string walletType: ""
 
@@ -96,13 +97,24 @@ Button {
             BitcoinAmountDisplayLabel {
                 objectName: "walletBadgeBalanceText"
                 Layout.fillWidth: true
-                visible: !root.loading && !root.noWalletLoaded
+                visible: !root.loading && !root.noWalletLoaded && !root.historyIncomplete
                 hidesAmount: true
                 amount: root.balance
                 unit: ApplicationModels.optionsModel.displayUnit === BitcoinAmount.SAT
                     ? ApplicationModels.optionsModel.displayUnitLabelForAmount(root.balanceSatoshi) : ApplicationModels.optionsModel.displayUnitLabel
                 color: Theme.color.neutral8
                 textStyle: Theme.text.amountCaption
+                horizontalAlignment: Text.AlignLeft
+                wrap: false
+                elide: Text.ElideRight
+            }
+            CoreText {
+                objectName: "walletBadgeRecoveryText"
+                Layout.fillWidth: true
+                visible: !root.loading && !root.noWalletLoaded && root.historyIncomplete
+                text: qsTr("History incomplete")
+                color: Theme.color.neutral7
+                textStyle: Theme.text.caption
                 horizontalAlignment: Text.AlignLeft
                 wrap: false
                 elide: Text.ElideRight

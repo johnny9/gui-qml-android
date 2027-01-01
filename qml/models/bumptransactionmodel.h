@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <QObject>
@@ -63,6 +64,7 @@ public:
     Q_INVOKABLE void reset();
     void setDisplayUnit(int unit);
     void setSecurityStateChangedFn(std::function<void()> fn);
+    void setSpendingAllowedFn(std::function<bool()> fn) { m_spending_allowed = std::move(fn); }
 
 Q_SIGNALS:
     void stateChanged();
@@ -81,6 +83,7 @@ private:
     std::shared_ptr<WalletSession> m_session;
     std::unique_ptr<execution::AsyncTask> m_task;
     std::function<void()> m_security_state_changed_fn;
+    std::function<bool()> m_spending_allowed;
     State m_state{Idle};
     ActionType m_action_type{SpeedUp};
     CAmount m_old_fee{0};

@@ -50,6 +50,7 @@
 #include <qml/models/sendrecipient.h>
 #include <qml/models/sendrecipientslistmodel.h>
 #include <qml/models/signverifymessagemodel.h>
+#include <qml/models/snapshotmodel.h>
 #include <qml/models/transaction.h>
 #include <qml/models/transactionactivitydetails.h>
 #include <qml/models/transactionactivitymodel.h>
@@ -66,6 +67,7 @@
 #include <qml/qmlfiledialog.h>
 #include <qml/quithandler.h>
 #include <qml/urlopener.h>
+#include <qml/wallethistoryrecoverycontroller.h>
 #include <qml/walletmanager.h>
 
 #include <QtQml/qqml.h>
@@ -190,6 +192,20 @@ struct RpcConsoleModelForeign {
     QML_FOREIGN(RpcConsoleModel)
     QML_NAMED_ELEMENT(RpcConsoleModel)
     QML_UNCREATABLE("Owned by the application")
+};
+
+struct SnapshotModelForeign {
+    Q_GADGET
+    QML_FOREIGN(SnapshotModel)
+    QML_NAMED_ELEMENT(SnapshotModel)
+    QML_UNCREATABLE("Owned by the application")
+};
+
+struct WalletHistoryRecoveryControllerForeign {
+    Q_GADGET
+    QML_FOREIGN(WalletHistoryRecoveryController)
+    QML_NAMED_ELEMENT(WalletHistoryRecoveryController)
+    QML_UNCREATABLE("Owned by WalletQmlModel")
 };
 
 struct BitcoinAmountForeign {

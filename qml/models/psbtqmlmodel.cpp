@@ -345,6 +345,10 @@ std::optional<common::PSBTError> PsbtQmlModel::SignWithWallet(interfaces::Wallet
 
 void PsbtQmlModel::sign()
 {
+    if (m_spending_allowed && !m_spending_allowed()) {
+        setError(tr("Finish wallet history recovery before spending."));
+        return;
+    }
     if (!m_psbt || !m_session || !m_wallet_task) {
         setError(tr("No signable PSBT is loaded."));
         return;
@@ -382,6 +386,10 @@ void PsbtQmlModel::sign()
 
 void PsbtQmlModel::broadcast()
 {
+    if (m_spending_allowed && !m_spending_allowed()) {
+        setError(tr("Finish wallet history recovery before spending."));
+        return;
+    }
     if (!m_psbt) {
         setError(tr("No PSBT is loaded."));
         return;

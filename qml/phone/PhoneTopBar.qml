@@ -26,6 +26,7 @@ Control {
     readonly property string walletDisplayName: root.activeWallet ? root.activeWallet.displayName : ""
     readonly property string walletBalance: root.activeWallet ? root.activeWallet.balance : ""
     readonly property var walletBalanceSatoshi: root.activeWallet ? root.activeWallet.balanceSatoshi : 0
+    readonly property bool walletHistoryIncomplete: root.activeWallet !== null && root.activeWallet.historyIncomplete
 
     signal walletPillClicked()
 
@@ -168,7 +169,7 @@ Control {
                     BitcoinAmountDisplayLabel {
                         objectName: "phoneWalletPillBalance"
                         Layout.fillWidth: true
-                        visible: !root.walletLoading && !root.noWalletLoaded
+                        visible: !root.walletLoading && !root.noWalletLoaded && !root.walletHistoryIncomplete
                         hidesAmount: true
                         amount: root.walletBalance
                         unit: ApplicationModels.optionsModel !== null
@@ -181,6 +182,19 @@ Control {
                         horizontalAlignment: Text.AlignLeft
                         wrap: false
                         elide: Text.ElideRight
+                    }
+
+                    CoreText {
+                        objectName: "phoneWalletPillRecoveryText"
+                        Layout.fillWidth: true
+                        visible: !root.walletLoading && !root.noWalletLoaded && root.walletHistoryIncomplete
+                        text: qsTr("History incomplete")
+                        color: Theme.color.neutral7
+                        textStyle: Theme.text.caption
+                        horizontalAlignment: Text.AlignLeft
+                        wrap: false
+                        elide: Text.ElideRight
+                        Accessible.ignored: true
                     }
                 }
 

@@ -153,6 +153,7 @@ Popup {
 
             delegate: ItemDelegate {
                 id: delegate
+                required property var model
                 required property int index;
                 required property string name;
                 required property string displayName;
@@ -163,6 +164,7 @@ Popup {
                 required property var balanceSatoshi;
                 required property int keySchemeKind;
                 required property bool importing;
+                readonly property bool historyIncomplete: delegate.model.historyIncomplete === true
                 readonly property bool selectable: !ApplicationModels.walletManager.walletLoadInProgress && !importing
                     && (!ApplicationModels.walletManager.walletImportInProgress || loadState === WalletListModel.Open)
 
@@ -188,6 +190,7 @@ Popup {
                     case WalletListModel.LoadError:
                         return qsTr("Failed to open wallet")
                     case WalletListModel.Open:
+                        if (delegate.historyIncomplete) return qsTr("History incomplete")
                         return balance + " " + (ApplicationModels.optionsModel.displayUnit === BitcoinAmount.SAT
                             ? ApplicationModels.optionsModel.displayUnitLabelForAmount(balanceSatoshi) : ApplicationModels.optionsModel.displayUnitLabel)
                     case WalletListModel.Closed:
@@ -214,7 +217,7 @@ Popup {
                 bottomPadding: 0
                 Accessible.role: Accessible.ListItem
                 Accessible.name: delegate.displayName
-                Accessible.description: delegate.loadState === WalletListModel.Open && ApplicationModels.optionsModel.hideAmounts
+                Accessible.description: delegate.loadState === WalletListModel.Open && !delegate.historyIncomplete && ApplicationModels.optionsModel.hideAmounts
                     ? qsTr("Hidden amount") : delegate.statusText
                 Accessible.selected: delegate.checked
 
@@ -286,14 +289,14 @@ Popup {
                             Layout.fillWidth: true
                             text: delegate.statusText
                             horizontalAlignment: Text.AlignLeft
-                            textStyle: delegate.loadState === WalletListModel.Open
+                            textStyle: delegate.loadState === WalletListModel.Open && !delegate.historyIncomplete
                                 ? Theme.text.amountCaption : Theme.text.caption
                             color: delegate.statusColor
                             wrap: false
                             elide: Text.ElideRight
                             visible: text.length > 0
-                            animateUnitChanges: delegate.loadState === WalletListModel.Open
-                            hidesAmount: delegate.loadState === WalletListModel.Open
+                            animateUnitChanges: delegate.loadState === WalletListModel.Open && !delegate.historyIncomplete
+                            hidesAmount: delegate.loadState === WalletListModel.Open && !delegate.historyIncomplete
                         }
                     }
 

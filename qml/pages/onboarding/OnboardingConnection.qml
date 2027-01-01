@@ -4,6 +4,7 @@
 
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
+import org.bitcoincore.qt 1.0
 import "../../controls"
 import "../../components"
 import "../settings"
@@ -14,6 +15,20 @@ OnboardingView {
     signal back()
     signal next()
     required property var settingsModel
+    property var snapshotModelRef: ApplicationModels.snapshotModel
+    readonly property bool snapshotQueued: !!snapshotModelRef && snapshotModelRef.state === "waiting"
+
+    function handleBack() {
+        if (snapshotPopup.visible) {
+            snapshotPopup.close()
+            return true
+        }
+        if (connectionPopup.visible) {
+            connectionPopup.close()
+            return true
+        }
+        return false
+    }
 
     surfaceLevel: 0
     backButtonInFooter: true
@@ -21,8 +36,12 @@ OnboardingView {
     autoNavigateBack: false
     maximumContentWidth: 640
     childTopMargin: 24
-    heading: qsTr("Connect to the network")
-    subheading: qsTr("The application will connect to the Bitcoin network and start downloading and verifying transactions. This may take several hours, or even days, based on your connection.")
+    //: Final onboarding heading when a snapshot is queued for import.
+    heading: root.snapshotQueued ? qsTr("Start with your snapshot") : qsTr("Connect to the network")
+    //: Describe startup with a selected snapshot and the separate background verification.
+    subheading: root.snapshotQueued
+        ? qsTr("Your node will connect to the Bitcoin network, download block headers, and load your snapshot. Earlier blocks will still be downloaded and verified in the background.")
+        : qsTr("The application will connect to the Bitcoin network and start downloading and verifying transactions. This may take several hours, or even days, based on your connection.")
     imageSource: Theme.image.storage
     imageSize: 200
     primaryButtonText: qsTr("Start")
@@ -36,6 +55,31 @@ OnboardingView {
 
     childView: ColumnLayout {
         spacing: Theme.space.l
+
+        CoreText {
+            objectName: "onboardingSnapshotFile"
+            Layout.fillWidth: true
+            visible: root.snapshotQueued
+            //: The name of the UTXO snapshot selected during onboarding.
+            text: root.snapshotQueued && root.snapshotModelRef
+                ? qsTr("Selected snapshot: %1").arg(root.snapshotModelRef.fileName) : ""
+            textFormat: Text.PlainText
+            color: Theme.color.neutral7
+            textStyle: Theme.text.caption
+            wrap: true
+            wrapMode: Text.WrapAnywhere
+            horizontalAlignment: Text.AlignHCenter
+        }
+
+        LinkButton {
+            objectName: "onboardingSnapshotButton"
+            Layout.alignment: Qt.AlignHCenter
+            visible: !!root.snapshotModelRef
+            enabled: !root.settingsModel.submissionPending
+            //: Open snapshot selection or review the already queued snapshot.
+            text: root.snapshotQueued ? qsTr("Review snapshot") : qsTr("Use a snapshot")
+            onClicked: snapshotPopup.open()
+        }
 
         LinkButton {
             objectName: "connectionSettingsButton"
@@ -62,6 +106,17 @@ OnboardingView {
         initialPage: ConnectionSettingsPage {
             settingsModel: root.settingsModel
             onboardingModal: true
+        }
+    }
+
+    OnboardingSettingsPopup {
+        id: snapshotPopup
+        objectName: "onboardingSnapshotPopup"
+        closeButtonObjectName: "onboardingSnapshotCloseButton"
+        initialPage: SettingsSnapshotLoad {
+            onboarding: true
+            snapshotModelRef: root.snapshotModelRef
+            onBack: snapshotPopup.close()
         }
     }
 }

@@ -16,6 +16,7 @@ Item {
     property string statusObjectName: ""
     property bool canSend: true
 
+    readonly property bool recoveryIncomplete: root.wallet !== null && Boolean(root.wallet.historyIncomplete)
     readonly property int approvalState: root.wallet && root.wallet.payment
         ? root.wallet.payment.externalSignerApprovalState
         : WalletPayment.ExternalSignerInitial
@@ -27,6 +28,7 @@ Item {
         : false
 
     readonly property string statusText: {
+        if (root.recoveryIncomplete) return qsTr("Finish wallet history recovery before spending.")
         if (approvalState === WalletPayment.ExternalSignerPartiallySigned) {
             return root.wallet && root.wallet.payment.currentTransactionReviewMessage.length > 0
                 ? root.wallet.payment.currentTransactionReviewMessage
@@ -77,10 +79,11 @@ Item {
             objectName: root.buttonObjectName
             Layout.fillWidth: true
             text: root.buttonText
-            enabled: root.canSend && !root.busy
+            enabled: !root.recoveryIncomplete && root.canSend && !root.busy
                 && root.approvalState !== WalletPayment.ExternalSignerWaiting
                 && root.approvalState !== WalletPayment.ExternalSignerPartiallySigned
             onClicked: {
+                if (root.recoveryIncomplete) return
                 if (root.approvalState === WalletPayment.ExternalSignerSigned) {
                     root.sendRequested()
                 } else if (root.wallet && root.wallet.payment) {

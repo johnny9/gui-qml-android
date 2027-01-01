@@ -20,6 +20,7 @@
 #include <QString>
 #include <QVariantMap>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -123,6 +124,7 @@ public:
     void setNodeSession(NodeSession* node_session);
     void setDisplayUnit(int unit);
     void setAvailable(bool available);
+    void setSpendingAllowedFn(std::function<bool()> fn);
     void clearSavedPsbtDraft();
     //! Nothing that still runs is reported afterwards.
     void stop();
@@ -199,6 +201,7 @@ private:
 
     const std::shared_ptr<WalletSession> m_session;
     NodeSession* m_node_session;
+    std::function<bool()> m_spending_allowed;
     bool m_available{true};
     bool m_stopping{false};
     int m_display_unit{0};

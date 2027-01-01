@@ -478,6 +478,7 @@ WalletQmlModel::WalletQmlModel(std::shared_ptr<WalletSession> session, WalletPre
         if (m_payment) m_payment->clearSavedPsbtDraft();
         resetDraftFeeOverrides();
     });
+    initializeCompactFilterRecovery();
     initializeFeeEstimator();
     if (m_session) {
         refreshSecurityState();
@@ -541,6 +542,19 @@ void WalletQmlModel::setNodeSession(NodeSession* node_session)
         });
     }
     if (m_payment) m_payment->setNodeSession(m_node_session);
+    if (m_compact_filter_recovery) m_compact_filter_recovery->setNodeSession(m_node_session);
+}
+
+void WalletQmlModel::initializeCompactFilterRecovery()
+{
+    m_compact_filter_recovery = new WalletHistoryRecoveryController(m_session, m_node_session, name(), this);
+    connect(m_compact_filter_recovery, &WalletHistoryRecoveryController::finished,
+            this, &WalletQmlModel::refreshSecurityState);
+    connect(m_compact_filter_recovery, &WalletHistoryRecoveryController::incompleteChanged,
+            this, &WalletQmlModel::historyIncompleteChanged);
+    const auto can_spend = [this] { return !historyIncomplete(); };
+    if (m_bump_transaction_model) m_bump_transaction_model->setSpendingAllowedFn(can_spend);
+    if (m_payment) m_payment->setSpendingAllowedFn(can_spend);
 }
 
 void WalletQmlModel::initializeBackend()
@@ -596,6 +610,7 @@ void WalletQmlModel::beginShutdown(bool remove_wallet)
     if (m_transaction_activity_model) m_transaction_activity_model->stop();
     if (m_address_list_model) m_address_list_model->stop();
     if (m_fee_estimation_timer) m_fee_estimation_timer->stop();
+    if (m_compact_filter_recovery) m_compact_filter_recovery->shutdown();
     if (m_fee_estimate_task) m_fee_estimate_task->stop();
     if (m_receive_reload_task) m_receive_reload_task->stop();
     if (m_bump_transaction_model) m_bump_transaction_model->detachWallet();

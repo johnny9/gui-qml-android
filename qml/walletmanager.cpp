@@ -655,6 +655,7 @@ bool WalletManager::isWalletOpen(const QString& path)
 void WalletManager::publishWalletInfo(WalletQmlModel* wallet_model)
 {
     if (!wallet_model) return;
+    Q_EMIT walletHistoryRecoveryChanged(wallet_model->name(), wallet_model->historyIncomplete());
     Q_EMIT walletInfoChanged(
         wallet_model->name(),
         wallet_model->balanceSatoshi(),
@@ -1034,6 +1035,15 @@ void WalletManager::registerWalletModel(WalletQmlModel* wallet_model)
     if (wallet_model->backup()) {
         wallet_model->backup()->setFileGuard(m_backup_file_guard);
     }
+    if (auto* recovery = wallet_model->compactFilterRecovery()) {
+        connect(recovery, &WalletHistoryRecoveryController::incompleteChanged, this,
+                [this, wallet_model, recovery]() {
+                    const bool incomplete = recovery->incomplete();
+                    Q_EMIT walletHistoryRecoveryChanged(wallet_model->name(), incomplete);
+                    if (!incomplete) publishWalletInfo(wallet_model);
+                });
+        recovery->start();
+    }
     connect(wallet_model, &WalletQmlModel::walletUnloaded, this, [this, wallet_model]() {
         removeWalletModel(wallet_model);
     }, Qt::QueuedConnection);
@@ -1197,6 +1207,7 @@ void WalletManager::removeWalletModel(WalletQmlModel* wallet_model, bool remove)
     m_open_wallets_model.removeWallet(wallet_model);
     Q_EMIT openWalletsChanged();
 
+    Q_EMIT walletHistoryRecoveryChanged(wallet_name, false);
     Q_EMIT walletLoadStateChanged(wallet_name,
                                   WalletListModel::LoadState::Closed,
                                   QString{});

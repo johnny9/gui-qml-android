@@ -20,6 +20,7 @@ PageStack {
     property string prepareTransactionErrorText: ""
     readonly property bool manualCoinSelection: wallet !== null && wallet.manualInputs
     readonly property bool externalSignerWallet: wallet !== null && wallet.hasExternalSigner
+    readonly property bool historyIncomplete: wallet !== null && wallet.historyIncomplete
     readonly property string recipientValidationError: wallet ? wallet.recipients.validationError : ""
     readonly property bool selectedInputsActive: wallet !== null
         && wallet.coinsListModel !== null
@@ -53,7 +54,7 @@ PageStack {
         && root.wallet.payment.transactionOperationBusy
 
     function confirmTransactionReview() {
-        if (!root.wallet || root.transactionOperationBusy) return
+        if (!root.wallet || root.historyIncomplete || root.transactionOperationBusy) return
         if (root.wallet.sendDraftSweepsWallet) {
             reviewSweepAlert.targetWallet = root.wallet
             reviewSweepAlert.open()
@@ -1107,6 +1108,7 @@ PageStack {
                             CoreText { objectName: "walletSendTitle"; Layout.fillWidth: true; text: qsTr("Send bitcoin"); textStyle: Theme.text.headline; horizontalAlignment: Text.AlignLeft }
                             RowLayout {
                                 id: availableBalanceRow
+                                visible: !root.historyIncomplete
                                 Layout.fillWidth: true
                                 spacing: 4
                                 //: Available wallet balance excludes locked coins.
@@ -1316,7 +1318,7 @@ PageStack {
                                 objectName: "sendReviewButton"
                                 Layout.fillWidth: true
                                 text: qsTr("Review transaction")
-                                enabled: root.wallet && !root.wallet.newAddressesPaused && root.wallet.recipients.allValid && !root.wallet.feeEstimatePending
+                                enabled: root.wallet && !root.historyIncomplete && !root.wallet.newAddressesPaused && root.wallet.recipients.allValid && !root.wallet.feeEstimatePending
                                     && !root.transactionOperationBusy
                                     && !root.wallet.sendAmountExhaustsBalance
                                     && (root.wallet.customFeeEnabled ? root.wallet.customFeeRateValid : !root.wallet.feeEstimationUnavailable)

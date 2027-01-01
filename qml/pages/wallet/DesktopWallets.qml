@@ -16,11 +16,13 @@ import "../node"
 Page {
     id: root
     background: null
+    footer: SnapshotStatusBanner {}
 
     property string pendingMigrationPath: ""
     // The wallet shown in the window. Wallet pages never look this up
     // themselves; each WalletView gets its wallet when it is created.
     readonly property WalletQmlModel activeWallet: ApplicationModels.walletManager.isWalletLoaded ? ApplicationModels.walletManager.selectedWallet : null
+    readonly property WalletHistoryRecoveryController compactFilterRecovery: root.activeWallet ? root.activeWallet.compactFilterRecovery : null
     readonly property WalletView activeView: {
         walletViews.count
         return root.viewForWallet(root.activeWallet)
@@ -155,6 +157,7 @@ Page {
         || ApplicationModels.walletManager.walletMigrationInProgress
 
     function openSend() {
+        if (root.activeWallet !== null && root.activeWallet.historyIncomplete) return
         if (root.activeView) root.showWalletTab(WalletView.Send)
     }
 
@@ -250,21 +253,26 @@ Page {
         }
     }
 
-    header: NavigationBar2 {
-        id: navBar
-        leftItem: WalletBadge {
-            objectName: "walletBadge"
-            checked: walletSelect.visible
-            walletType: ApplicationModels.walletManager.selectedWallet.keyScheme
-            text: ApplicationModels.walletManager.selectedWallet.displayName
-            balance: ApplicationModels.walletManager.selectedWallet.balance
-            balanceSatoshi: ApplicationModels.walletManager.selectedWallet.balanceSatoshi
-            loading: !ApplicationModels.walletManager.initialized
-            noWalletLoaded: !ApplicationModels.walletManager.isWalletLoaded
-                || !ApplicationModels.walletManager.selectedWallet
-                || !ApplicationModels.walletManager.selectedWallet.available
-            noWalletsFound: ApplicationModels.walletManager.noWalletsFound
-            keySchemeKind: ApplicationModels.walletManager.selectedWallet.keySchemeKind
+    header: ColumnLayout {
+        spacing: 0
+
+        NavigationBar2 {
+            id: navBar
+            Layout.fillWidth: true
+            leftItem: WalletBadge {
+                objectName: "walletBadge"
+                checked: walletSelect.visible
+                walletType: ApplicationModels.walletManager.selectedWallet.keyScheme
+                text: ApplicationModels.walletManager.selectedWallet.displayName
+                balance: ApplicationModels.walletManager.selectedWallet.balance
+                balanceSatoshi: ApplicationModels.walletManager.selectedWallet.balanceSatoshi
+                loading: !ApplicationModels.walletManager.initialized
+                noWalletLoaded: !ApplicationModels.walletManager.isWalletLoaded
+                    || !ApplicationModels.walletManager.selectedWallet
+                    || !ApplicationModels.walletManager.selectedWallet.available
+                noWalletsFound: ApplicationModels.walletManager.noWalletsFound
+                keySchemeKind: ApplicationModels.walletManager.selectedWallet.keySchemeKind
+                historyIncomplete: root.activeWallet !== null && root.activeWallet.historyIncomplete
 
             onClicked: {
                 root.toggleWalletSelection()
@@ -423,6 +431,15 @@ Page {
             anchors.bottom: navBar.bottom
             anchors.bottomMargin: 4
             width: parent.width
+        }
+        }
+
+        WalletHistoryRecovery {
+            Layout.fillWidth: true
+            recovery: root.compactFilterRecovery
+            visible: ApplicationModels.walletManager.isWalletLoaded
+                && root.compactFilterRecovery !== null
+                && root.compactFilterRecovery.visible
         }
     }
 

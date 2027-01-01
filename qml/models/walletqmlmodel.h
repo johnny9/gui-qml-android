@@ -25,6 +25,7 @@
 #include <qml/paymentdraft.h>
 #include <qml/walletcoins.h>
 #include <qml/wallethistory.h>
+#include <qml/wallethistoryrecoverycontroller.h>
 #include <qml/walletsession.h>
 
 #include <consensus/amount.h>
@@ -136,6 +137,10 @@ private:
     Q_PROPERTY(int historyRecoveryProgress READ historyRecoveryProgress NOTIFY historyRecoveryChanged)
     //! Until the rescan ends, an address it hasn't reached may have been used.
     Q_PROPERTY(bool newAddressesPaused READ newAddressesPaused NOTIFY historyRecoveryChanged)
+    //! Compact-filter wallet history recovery for pruned nodes with basic block filters.
+    Q_PROPERTY(WalletHistoryRecoveryController* compactFilterRecovery READ compactFilterRecovery CONSTANT)
+    //! True while compact-filter wallet history recovery has not completed.
+    Q_PROPERTY(bool historyIncomplete READ historyIncomplete NOTIFY historyIncompleteChanged)
 
 public:
     explicit WalletQmlModel(std::shared_ptr<WalletSession> session, WalletPreferences preferences = {}, QObject* parent = nullptr);
@@ -271,6 +276,8 @@ public:
     int historyRecoveryProgress() const { return m_history_recovery_progress; }
     bool newAddressesPaused() const;
     void setHistoryRecovery(const QString& state, int progress = -1);
+    WalletHistoryRecoveryController* compactFilterRecovery() const { return m_compact_filter_recovery; }
+    bool historyIncomplete() const { return m_compact_filter_recovery && m_compact_filter_recovery->incomplete(); }
     void setNodeSession(NodeSession* node_session);
     void setTransactionNotifications(std::optional<int> display_unit, bool include_wallet);
 
@@ -305,6 +312,7 @@ Q_SIGNALS:
     void addressListChanged();
     void availableReceiveAddressTypesChanged();
     void historyRecoveryChanged();
+    void historyIncompleteChanged();
     // Forwarded on the GUI thread; models must not read wallet state from the
     // Core callback while it holds the wallet lock.
     void transactionChanged(const QString& txid, int change);
@@ -316,6 +324,7 @@ Q_SIGNALS:
 
 private:
     void initializeBackend();
+    void initializeCompactFilterRecovery();
     void coinsChanged();
     void updateMaximumRemainder();
     void updateManualInputs(bool manual);
@@ -377,6 +386,7 @@ private:
     std::deque<RebroadcastNotice> m_rebroadcast_feedback;
     CFeeRate m_dust_relay_fee{DUST_RELAY_TX_FEE};
     bool m_stopping{false};
+    WalletHistoryRecoveryController* m_compact_filter_recovery{nullptr};
     NodeSession* m_node_session{nullptr};
     QMetaObject::Connection m_node_notifications_connection;
     TransactionActivityModel* m_transaction_activity_model{nullptr};

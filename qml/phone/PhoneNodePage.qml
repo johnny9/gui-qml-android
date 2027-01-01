@@ -20,6 +20,8 @@ Page {
 
     property bool walletEnabled: AppMode.walletEnabled
     property bool renderingActive: true
+    property bool showSnapshotBanner: true
+    property SnapshotStatusBanner activeSnapshotBanner: null
     readonly property bool canGoBack: nodeStack.depth > 1
 
     signal peersRequested()
@@ -45,6 +47,9 @@ Page {
     }
 
     function handleBack() {
+        if (root.activeSnapshotBanner && root.activeSnapshotBanner.handleBack()) {
+            return true
+        }
         if (nodeStack.depth > 1) {
             nodeStack.pop()
             ApplicationModels.peerTableModel.stopAutoRefresh()
@@ -141,6 +146,20 @@ Page {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.max(0, Math.min(scrollView.availableWidth - Theme.space.pageCompact * 2, 540))
                     spacing: Theme.space.xl
+
+                    SnapshotStatusBanner {
+                        id: dashboardSnapshotBanner
+                        Layout.fillWidth: true
+                        shown: root.showSnapshotBanner
+                        horizontalInset: 0
+                        verticalInset: 0
+                        Component.onCompleted: root.activeSnapshotBanner = dashboardSnapshotBanner
+                        Component.onDestruction: {
+                            if (root.activeSnapshotBanner === dashboardSnapshotBanner) {
+                                root.activeSnapshotBanner = null
+                            }
+                        }
+                    }
 
                     Item {
                         id: clockHero

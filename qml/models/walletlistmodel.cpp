@@ -118,6 +118,7 @@ void WalletListModel::listWalletDir()
                 if (previous != previous_items.constEnd()) {
                     item.balance = previous->balance;
                     item.keySchemeKind = previous->keySchemeKind;
+                    item.historyIncomplete = previous->historyIncomplete;
                 }
                 updated_items.push_back(std::move(item));
             }
@@ -132,6 +133,7 @@ void WalletListModel::listWalletDir()
                     if (previous != previous_items.constEnd()) {
                         item.balance = previous->balance;
                         item.keySchemeKind = previous->keySchemeKind;
+                        item.historyIncomplete = previous->historyIncomplete;
                     }
                     updated_items.push_back(std::move(item));
                 }
@@ -296,6 +298,15 @@ void WalletListModel::setWalletInfo(const QString& raw_name, qint64 balance, int
     }
 }
 
+void WalletListModel::setHistoryIncomplete(const QString& raw_name, bool incomplete)
+{
+    const int row = rowForName(CanonicalWalletName(raw_name));
+    if (row < 0 || m_items[static_cast<size_t>(row)].historyIncomplete == incomplete) return;
+    m_items[static_cast<size_t>(row)].historyIncomplete = incomplete;
+    const QModelIndex idx = index(row, 0);
+    Q_EMIT dataChanged(idx, idx, {BalanceRole, BalanceSatoshiRole, HistoryIncompleteRole});
+}
+
 int WalletListModel::rowCount(const QModelIndex& parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(m_items.size());
@@ -326,9 +337,13 @@ QVariant WalletListModel::data(const QModelIndex& index, int role) const
     case ErrorMessageRole:
         return (m_load_error.has_value() && m_load_error->first == item.name) ? m_load_error->second : QString();
     case BalanceRole:
+        if (item.historyIncomplete) return tr("History incomplete");
         return item.balance ? QmlBitcoinUnits::formatForDisplay(QmlBitcoinUnits::fromDisplayUnit(m_display_unit), *item.balance) : QString{};
     case BalanceSatoshiRole:
+        if (item.historyIncomplete) return {};
         return item.balance.value_or(0);
+    case HistoryIncompleteRole:
+        return item.historyIncomplete;
     case WalletSectionRole:
         return m_open_wallet_names.contains(item.name) ? QStringLiteral("open") : QStringLiteral("closed");
     case KeySchemeKindRole:
@@ -353,6 +368,7 @@ QHash<int, QByteArray> WalletListModel::roleNames() const
     roles[WalletSectionRole] = "walletSection";
     roles[BalanceSatoshiRole] = "balanceSatoshi";
     roles[ImportingRole] = "importing";
+    roles[HistoryIncompleteRole] = "historyIncomplete";
     return roles;
 }
 
@@ -395,7 +411,8 @@ bool WalletListModel::applyUpdatedItems(std::vector<Item> updated_items)
         [](const Item& item) -> QString { return item.name + QChar(0) + item.format; },
         [](const Item& a, const Item& b) {
             return a.name == b.name && a.format == b.format && a.from_wallet_dir == b.from_wallet_dir
-                && a.balance == b.balance && a.keySchemeKind == b.keySchemeKind;
+                && a.balance == b.balance && a.keySchemeKind == b.keySchemeKind
+                && a.historyIncomplete == b.historyIncomplete;
         });
     updateLoadStateForAllRows();
     return true;
