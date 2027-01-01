@@ -2786,6 +2786,165 @@ private:
     std::optional<MockPreparedDraft> m_prepared_draft;
 };
 
+class MockWalletHistoryRecoveryController : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(State state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QString stateName READ stateName NOTIFY stateChanged)
+    Q_PROPERTY(bool enabled READ enabled NOTIFY stateChanged)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(bool incomplete READ incomplete NOTIFY incompleteChanged)
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    Q_PROPERTY(bool indeterminate READ indeterminate NOTIFY progressChanged)
+    Q_PROPERTY(bool needsUnlock READ needsUnlock NOTIFY needsUnlockChanged)
+    Q_PROPERTY(bool canCancel READ canCancel NOTIFY actionsChanged)
+    Q_PROPERTY(bool canRetry READ canRetry NOTIFY actionsChanged)
+    Q_PROPERTY(bool canUnlock READ canUnlock NOTIFY actionsChanged)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
+    Q_PROPERTY(int scannedBlocks READ scannedBlocks NOTIFY progressChanged)
+    Q_PROPERTY(int totalBlocks READ totalBlocks NOTIFY progressChanged)
+    Q_PROPERTY(int matchedBlocks READ matchedBlocks NOTIFY progressChanged)
+    Q_PROPERTY(int downloadedBlocks READ downloadedBlocks NOTIFY progressChanged)
+    Q_PROPERTY(int rescannedBlocks READ rescannedBlocks NOTIFY progressChanged)
+    Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
+    Q_PROPERTY(QString errorText READ errorText NOTIFY errorTextChanged)
+
+public:
+    enum class State {
+        Disabled,
+        Checking,
+        WaitingForNode,
+        WaitingForFilters,
+        WaitingForWallet,
+        Scanning,
+        Downloading,
+        Rescanning,
+        Complete,
+        Error,
+        Cancelled,
+    };
+    Q_ENUM(State)
+
+    State state() const { return m_state; }
+    QString stateName() const
+    {
+        switch (m_state) {
+        case State::Disabled: return QStringLiteral("disabled");
+        case State::Checking: return QStringLiteral("checking");
+        case State::WaitingForNode: return QStringLiteral("waiting-node");
+        case State::WaitingForFilters: return QStringLiteral("waiting-filters");
+        case State::WaitingForWallet: return QStringLiteral("waiting-wallet");
+        case State::Scanning: return QStringLiteral("scanning");
+        case State::Downloading: return QStringLiteral("downloading");
+        case State::Rescanning: return QStringLiteral("rescanning");
+        case State::Complete: return QStringLiteral("complete");
+        case State::Error: return QStringLiteral("error");
+        case State::Cancelled: return QStringLiteral("cancelled");
+        }
+        return QStringLiteral("disabled");
+    }
+    bool enabled() const { return m_enabled; }
+    bool active() const { return m_active; }
+    bool incomplete() const { return m_incomplete; }
+    bool visible() const { return m_enabled && m_state != State::Disabled && m_state != State::Complete; }
+    bool indeterminate() const { return m_progress < 0.0; }
+    bool needsUnlock() const { return m_needs_unlock; }
+    bool canUnlock() const { return m_needs_unlock && m_incomplete && m_state != State::Cancelled; }
+    bool canRetry() const { return (m_state == State::Error || m_state == State::Cancelled) && !canUnlock(); }
+    bool canCancel() const
+    {
+        return m_incomplete && ((m_state != State::Error && m_state != State::Cancelled) || canUnlock());
+    }
+    double progress() const { return m_progress < 0.0 ? 0.0 : m_progress; }
+    int scannedBlocks() const { return m_scanned_blocks; }
+    int totalBlocks() const { return m_total_blocks; }
+    int matchedBlocks() const { return m_matched_blocks; }
+    int downloadedBlocks() const { return m_downloaded_blocks; }
+    int rescannedBlocks() const { return m_rescanned_blocks; }
+    QString statusText() const { return m_status_text; }
+    QString errorText() const { return m_error_text; }
+
+    Q_INVOKABLE void cancel() { ++m_cancel_calls; }
+    Q_INVOKABLE void retry() { ++m_retry_calls; }
+    Q_INVOKABLE void unlockAndRetry(const QString& passphrase)
+    {
+        ++m_unlock_calls;
+        m_last_passphrase = passphrase;
+    }
+
+    Q_INVOKABLE void setStateForTest(int state,
+                                     bool enabled,
+                                     bool active,
+                                     bool incomplete,
+                                     double progress,
+                                     const QString& status_text,
+                                     const QString& error_text = {},
+                                     bool needs_unlock = false)
+    {
+        m_state = static_cast<State>(state);
+        m_enabled = enabled;
+        m_active = active;
+        m_incomplete = incomplete;
+        m_progress = progress;
+        m_status_text = status_text;
+        m_error_text = error_text;
+        m_needs_unlock = needs_unlock;
+        Q_EMIT stateChanged();
+        Q_EMIT activeChanged();
+        Q_EMIT incompleteChanged();
+        Q_EMIT visibleChanged();
+        Q_EMIT progressChanged();
+        Q_EMIT needsUnlockChanged();
+        Q_EMIT actionsChanged();
+        Q_EMIT statusTextChanged();
+        Q_EMIT errorTextChanged();
+    }
+
+    Q_INVOKABLE void reset()
+    {
+        m_cancel_calls = 0;
+        m_retry_calls = 0;
+        m_unlock_calls = 0;
+        m_last_passphrase.clear();
+        m_scanned_blocks = 0;
+        m_total_blocks = 0;
+        m_matched_blocks = 0;
+        m_downloaded_blocks = 0;
+        m_rescanned_blocks = 0;
+        setStateForTest(static_cast<int>(State::Disabled), false, false, false, -1.0, {}, {}, false);
+    }
+
+Q_SIGNALS:
+    void stateChanged();
+    void activeChanged();
+    void incompleteChanged();
+    void visibleChanged();
+    void progressChanged();
+    void needsUnlockChanged();
+    void actionsChanged();
+    void statusTextChanged();
+    void errorTextChanged();
+
+private:
+    State m_state{State::Disabled};
+    bool m_enabled{false};
+    bool m_active{false};
+    bool m_incomplete{false};
+    bool m_needs_unlock{false};
+    double m_progress{-1.0};
+    int m_scanned_blocks{0};
+    int m_total_blocks{0};
+    int m_matched_blocks{0};
+    int m_downloaded_blocks{0};
+    int m_rescanned_blocks{0};
+    QString m_status_text;
+    QString m_error_text;
+    int m_cancel_calls{0};
+    int m_retry_calls{0};
+    int m_unlock_calls{0};
+    QString m_last_passphrase;
+};
+
 class MockWalletQmlModel : public QObject
 {
     Q_OBJECT
@@ -2805,6 +2964,8 @@ private:
     Q_PROPERTY(QString historyRecovery MEMBER m_history_recovery NOTIFY historyRecoveryChanged)
     Q_PROPERTY(int historyRecoveryProgress MEMBER m_history_recovery_progress NOTIFY historyRecoveryChanged)
     Q_PROPERTY(bool newAddressesPaused READ newAddressesPaused NOTIFY historyRecoveryChanged)
+    Q_PROPERTY(MockWalletHistoryRecoveryController* compactFilterRecovery READ compactFilterRecovery CONSTANT)
+    Q_PROPERTY(bool historyIncomplete READ historyIncomplete WRITE setHistoryIncomplete NOTIFY historyIncompleteChanged)
     Q_PROPERTY(int ensureReceivingAddressCalls MEMBER m_ensure_receiving_address_calls)
     Q_PROPERTY(int receivingAddressSequence MEMBER m_receiving_sequence NOTIFY receivingAddressSequenceChanged)
     Q_PROPERTY(QObject* bumpModel READ bumpModel CONSTANT)
@@ -2895,7 +3056,10 @@ public:
         QQmlEngine::setObjectOwnership(&m_receive_requests, QQmlEngine::CppOwnership);
         QQmlEngine::setObjectOwnership(&m_detail_payment_request, QQmlEngine::CppOwnership);
         QQmlEngine::setObjectOwnership(&m_address_list_model, QQmlEngine::CppOwnership);
+        QQmlEngine::setObjectOwnership(&m_compact_filter_recovery, QQmlEngine::CppOwnership);
         connect(&m_payment, &MockWalletPayment::draftSent, this, &MockWalletQmlModel::clearCompletedMockDraft);
+        connect(&m_compact_filter_recovery, &MockWalletHistoryRecoveryController::incompleteChanged,
+                this, &MockWalletQmlModel::historyIncompleteChanged);
         m_receive_address_model.setEnsureCallback([this](bool next, const QString& type, bool persist_preferred_type) {
             return ensureReceivingAddressInternal(next, type, persist_preferred_type);
         });
@@ -3668,6 +3832,17 @@ Q_SIGNALS:
     void transactionRebroadcastFinished(const QString& txid, const QString& error);
     void walletUnloaded();
     void historyRecoveryChanged();
+    void historyIncompleteChanged();
+
+public:
+    MockWalletHistoryRecoveryController* compactFilterRecovery() { return &m_compact_filter_recovery; }
+    bool historyIncomplete() const { return m_history_incomplete || m_compact_filter_recovery.incomplete(); }
+    void setHistoryIncomplete(bool incomplete)
+    {
+        if (m_history_incomplete == incomplete) return;
+        m_history_incomplete = incomplete;
+        Q_EMIT historyIncompleteChanged();
+    }
 
 private:
     QHash<int, QString> m_fee_estimates{{1, QStringLiteral("0.00000750 BTC")}, {2, QStringLiteral("0.00000500 BTC")}, {6, QStringLiteral("0.00000250 BTC")}};
@@ -3691,6 +3866,8 @@ private:
     MockAddressListModel m_address_list_model;
     MockWalletBackupModel m_backup;
     MockWalletDescriptorsModel m_descriptors;
+    MockWalletHistoryRecoveryController m_compact_filter_recovery;
+    bool m_history_incomplete{false};
     QString m_history_recovery;
     int m_history_recovery_progress{-1};
 };
@@ -5767,6 +5944,7 @@ public:
         WalletSectionRole,
         BalanceSatoshiRole,
         ImportingRole,
+        HistoryIncompleteRole,
     };
 
     int rowCount(const QModelIndex& parent = QModelIndex{}) const override
@@ -5784,6 +5962,7 @@ public:
         const bool importing{!m_importing_wallet.isEmpty() && m_wallet_names.at(index.row()) == m_importing_wallet};
         if (role == LoadStateRole) return importing ? 2 : m_wallet_load_states.at(index.row());
         if (role == ImportingRole) return importing;
+        if (role == HistoryIncompleteRole) return false;
         if (role == ErrorMessageRole) return QString{};
         if (role == BalanceRole) return QString{};
         if (role == BalanceSatoshiRole) return qint64{0};
@@ -5805,6 +5984,7 @@ public:
             {WalletSectionRole, "walletSection"},
             {BalanceSatoshiRole, "balanceSatoshi"},
             {ImportingRole, "importing"},
+            {HistoryIncompleteRole, "historyIncomplete"},
         };
     }
 
@@ -7550,6 +7730,99 @@ public:
     }
 };
 
+class MockSnapshotModel : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString state READ state WRITE setState NOTIFY changed)
+    Q_PROPERTY(QString fileName READ fileName WRITE setFileName NOTIFY changed)
+    Q_PROPERTY(QString error READ error WRITE setError NOTIFY changed)
+    Q_PROPERTY(int blockHeight READ blockHeight WRITE setBlockHeight NOTIFY changed)
+    Q_PROPERTY(QString baseHash READ baseHash WRITE setBaseHash NOTIFY changed)
+    Q_PROPERTY(QString coins READ coins WRITE setCoins NOTIFY changed)
+    Q_PROPERTY(bool backendReady READ backendReady WRITE setBackendReady NOTIFY changed)
+    Q_PROPERTY(bool backgroundValidation READ backgroundValidation WRITE setBackgroundValidation NOTIFY changed)
+
+public:
+    QString state() const { return m_state; }
+    QString fileName() const { return m_file_name; }
+    QString error() const { return m_error; }
+    int blockHeight() const { return m_block_height; }
+    QString baseHash() const { return m_base_hash; }
+    QString coins() const { return m_coins; }
+    bool backendReady() const { return m_backend_ready; }
+    bool backgroundValidation() const { return m_background_validation; }
+
+    void setState(const QString& value) { m_state = value; Q_EMIT changed(); }
+    void setFileName(const QString& value) { m_file_name = value; Q_EMIT changed(); }
+    void setError(const QString& value) { m_error = value; Q_EMIT changed(); }
+    void setBlockHeight(int value) { m_block_height = value; Q_EMIT changed(); }
+    void setBaseHash(const QString& value) { m_base_hash = value; Q_EMIT changed(); }
+    void setCoins(const QString& value) { m_coins = value; Q_EMIT changed(); }
+    void setBackendReady(bool value) { m_backend_ready = value; Q_EMIT changed(); }
+    void setBackgroundValidation(bool value) { m_background_validation = value; Q_EMIT changed(); }
+
+    Q_INVOKABLE void selectFile(const QUrl& file)
+    {
+        if (m_state == QLatin1String("loading") || m_state == QLatin1String("loaded")) return;
+        if (!file.isLocalFile()) {
+            m_file_name.clear();
+            m_error = QStringLiteral("Choose a local snapshot file.");
+            m_state = QStringLiteral("error");
+        } else {
+            m_file_name = QFileInfo{file.toLocalFile()}.fileName();
+            m_error.clear();
+            m_state = QStringLiteral("idle");
+        }
+        Q_EMIT changed();
+    }
+
+    Q_INVOKABLE void clearSelection()
+    {
+        if (m_state == QLatin1String("loading") || m_state == QLatin1String("loaded")) return;
+        m_file_name.clear();
+        m_error.clear();
+        m_base_hash.clear();
+        m_coins.clear();
+        m_block_height = 0;
+        m_state = QStringLiteral("idle");
+        Q_EMIT changed();
+    }
+
+    Q_INVOKABLE void loadSnapshot()
+    {
+        if (m_file_name.isEmpty() || m_state == QLatin1String("loading") || m_state == QLatin1String("loaded")) return;
+        m_error.clear();
+        m_state = m_backend_ready ? QStringLiteral("loading") : QStringLiteral("waiting");
+        Q_EMIT changed();
+    }
+
+    Q_INVOKABLE void resetForTest()
+    {
+        m_state = QStringLiteral("idle");
+        m_file_name.clear();
+        m_error.clear();
+        m_base_hash.clear();
+        m_coins.clear();
+        m_block_height = 0;
+        m_backend_ready = false;
+        m_background_validation = true;
+        Q_EMIT changed();
+    }
+
+Q_SIGNALS:
+    void changed();
+
+private:
+    QString m_state{QStringLiteral("idle")};
+    QString m_file_name;
+    QString m_error;
+    QString m_base_hash;
+    QString m_coins;
+    int m_block_height{0};
+    bool m_backend_ready{false};
+    bool m_background_validation{true};
+};
+
 class MockApplicationModels : public QObject
 {
     Q_OBJECT
@@ -7564,6 +7837,7 @@ class MockApplicationModels : public QObject
     Q_PROPERTY(MockBanListModel* banListModel READ banListModel CONSTANT)
     Q_PROPERTY(MockDebugLogModel* debugLogModel READ debugLogModel CONSTANT)
     Q_PROPERTY(MockRpcConsoleModel* rpcConsoleModel READ rpcConsoleModel CONSTANT)
+    Q_PROPERTY(MockSnapshotModel* snapshotModel READ snapshotModel CONSTANT)
     Q_PROPERTY(MockWalletManager* walletManager READ walletManager CONSTANT)
     Q_PROPERTY(MockWalletListModel* walletListModel READ walletListModel CONSTANT)
     Q_PROPERTY(MockExternalSignerModel* externalSignerModel READ externalSignerModel CONSTANT)
@@ -7588,6 +7862,7 @@ public:
     MockBanListModel* banListModel() const { return m_context ? m_context->contextProperty(QStringLiteral("banListModel")).value<MockBanListModel*>() : nullptr; }
     MockDebugLogModel* debugLogModel() const { return m_context ? m_context->contextProperty(QStringLiteral("debugLogModel")).value<MockDebugLogModel*>() : nullptr; }
     MockRpcConsoleModel* rpcConsoleModel() const { return m_context ? m_context->contextProperty(QStringLiteral("rpcConsoleModel")).value<MockRpcConsoleModel*>() : nullptr; }
+    MockSnapshotModel* snapshotModel() const { return m_context ? m_context->contextProperty(QStringLiteral("snapshotModel")).value<MockSnapshotModel*>() : nullptr; }
     MockWalletManager* walletManager() const { return m_context ? m_context->contextProperty(QStringLiteral("walletManager")).value<MockWalletManager*>() : nullptr; }
     MockWalletListModel* walletListModel() const { return m_context ? m_context->contextProperty(QStringLiteral("walletListModel")).value<MockWalletListModel*>() : nullptr; }
     MockExternalSignerModel* externalSignerModel() const { return m_context ? m_context->contextProperty(QStringLiteral("externalSignerModel")).value<MockExternalSignerModel*>() : nullptr; }
@@ -7672,6 +7947,7 @@ public:
                  static_cast<QObject*>(&quit_handler),
                  static_cast<QObject*>(&payment_uri_handler),
                  static_cast<QObject*>(&rpc_console_model),
+                 static_cast<QObject*>(&snapshot_model),
                  static_cast<QObject*>(&debug_log_model),
                  static_cast<QObject*>(&url_opener),
                  static_cast<QObject*>(&second_wallet_transaction),
@@ -7718,6 +7994,7 @@ public:
     MockQuitHandler quit_handler;
     TestPaymentUriHandler payment_uri_handler;
     MockRpcConsoleModel rpc_console_model;
+    MockSnapshotModel snapshot_model;
     MockDebugLogModel debug_log_model;
     MockUrlOpener url_opener{std::make_shared<MockUrlOpener::State>()};
     // A second, fully independent wallet for per-wallet view tests.
@@ -7814,6 +8091,7 @@ public Q_SLOTS: // NOLINT(readability-redundant-access-specifiers)
         qmlRegisterUncreatableType<MockReceiveAddressModel>("org.bitcoincore.qt", 1, 0, "ReceiveAddressModel", "Test stub type");
         qmlRegisterUncreatableType<MockExternalSignerModel>("org.bitcoincore.qt", 1, 0, "ExternalSignerModel", "Test stub type");
         qmlRegisterUncreatableType<MockWalletQmlModel>("org.bitcoincore.qt", 1, 0, "WalletQmlModel", "Test stub type");
+        qmlRegisterUncreatableType<MockWalletHistoryRecoveryController>("org.bitcoincore.qt", 1, 0, "WalletHistoryRecoveryController", "Test stub type");
         qmlRegisterUncreatableType<MockWalletPayment>("org.bitcoincore.qt", 1, 0, "WalletPayment", "Test stub type");
         qmlRegisterUncreatableType<MockWalletListModel>("org.bitcoincore.qt", 1, 0, "WalletListModel", "Test stub type");
         qmlRegisterUncreatableType<MockNodeModel>("org.bitcoincore.qt", 1, 0, "NodeModel", "Test stub type");
@@ -7836,6 +8114,13 @@ public Q_SLOTS: // NOLINT(readability-redundant-access-specifiers)
             1,
             0,
             "RpcConsoleModel",
+            "Test stub type"
+        );
+        qmlRegisterUncreatableType<MockSnapshotModel>(
+            "org.bitcoincore.qt",
+            1,
+            0,
+            "SnapshotModel",
             "Test stub type"
         );
         qmlRegisterType<MockFileDialog>("org.bitcoincore.qt", 1, 0, "AppFileDialog");
@@ -7935,6 +8220,7 @@ void QmlTestsSetup::qmlEngineAvailable(QQmlEngine* engine)
         engine->rootContext()->setContextProperty(QStringLiteral("quitHandler"), &env->quit_handler);
         engine->rootContext()->setContextProperty(QStringLiteral("paymentUriHandler"), &env->payment_uri_handler);
         engine->rootContext()->setContextProperty(QStringLiteral("rpcConsoleModel"), &env->rpc_console_model);
+        engine->rootContext()->setContextProperty(QStringLiteral("snapshotModel"), &env->snapshot_model);
         engine->rootContext()->setContextProperty(QStringLiteral("testAccessibility"), &env->test_accessibility);
         engine->rootContext()->setContextProperty(QStringLiteral("testImage"), &env->test_image);
         engine->rootContext()->setContextProperty(QStringLiteral("testResources"), &env->test_resources);

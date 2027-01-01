@@ -26,6 +26,7 @@
 #include <qml/models/sendrecipientslistmodel.h>
 #include <qml/models/walletqmlmodel.h>
 #include <qml/wallethistory.h>
+#include <qml/wallethistoryrecoverycontroller.h>
 #include <qml/models/walletqmlmodeltransaction.h>
 #include <script/descriptor.h>
 #include <script/signingprovider.h>
@@ -759,6 +760,53 @@ public:
         return MakeNoopHandler();
     }
     std::unique_ptr<interfaces::Handler> handleCanGetAddressesChanged(CanGetAddressesChangedFn) override { return MakeNoopHandler(); }
+#ifdef BITCOIN_WALLET_HAS_HISTORY_RECOVERY_CONTROLLER
+    interfaces::HistoryRecoveryState history_recovery_state{};
+    interfaces::HistoryRecoveryChangedFn history_recovery_cb;
+    std::function<void(FakePasswordWallet&)> start_history_recovery_fn;
+    std::function<void(FakePasswordWallet&)> retry_history_recovery_fn;
+    std::function<void(FakePasswordWallet&)> cancel_history_recovery_fn;
+
+    void emitHistoryRecoveryState(interfaces::HistoryRecoveryState next)
+    {
+        history_recovery_state = std::move(next);
+        if (history_recovery_cb) history_recovery_cb(history_recovery_state);
+    }
+
+    interfaces::HistoryRecoveryState getHistoryRecoveryState() override { return history_recovery_state; }
+    std::unique_ptr<interfaces::Handler> handleHistoryRecoveryChanged(interfaces::HistoryRecoveryChangedFn fn) override
+    {
+        history_recovery_cb = std::move(fn);
+        return interfaces::MakeCleanupHandler([this] { history_recovery_cb = {}; });
+    }
+    void startHistoryRecovery() override
+    {
+        if (start_history_recovery_fn) {
+            start_history_recovery_fn(*this);
+        } else {
+            emitHistoryRecoveryState({.phase = interfaces::HistoryRecoveryPhase::Disabled, .started = true, .active = false, .incomplete = false});
+        }
+    }
+    void retryHistoryRecovery() override
+    {
+        if (retry_history_recovery_fn) retry_history_recovery_fn(*this);
+    }
+    void cancelHistoryRecovery() override
+    {
+        if (cancel_history_recovery_fn) {
+            cancel_history_recovery_fn(*this);
+        } else {
+            emitHistoryRecoveryState({.phase = interfaces::HistoryRecoveryPhase::Cancelled, .started = true, .active = false, .incomplete = true});
+        }
+    }
+#elif defined(BITCOIN_WALLET_HAS_PRUNED_HISTORY_RECOVERY)
+    std::function<interfaces::HistoryRecoveryResult(interfaces::HistoryRecoveryProgressFn)> recover_pruned_history_fn;
+    interfaces::HistoryRecoveryResult recoverPrunedHistory(interfaces::HistoryRecoveryProgressFn on_progress) override
+    {
+        if (recover_pruned_history_fn) return recover_pruned_history_fn(std::move(on_progress));
+        return StubWallet::recoverPrunedHistory(std::move(on_progress));
+    }
+#endif
 };
 
 WalletModelHarness<FakePasswordWallet> MakePasswordWalletModel(
@@ -1171,6 +1219,10 @@ private Q_SLOTS: // NOLINT(readability-redundant-access-specifiers)
     void sendImportedPsbtWithPassphraseSignsOnceAndRelocks();
     void externalSignerApprovalSignsImportedPsbtOnlyOnce_data();
     void externalSignerApprovalSignsImportedPsbtOnlyOnce();
+#ifdef BITCOIN_WALLET_HAS_HISTORY_RECOVERY_CONTROLLER
+    void externalSignerApprovalBlockedWhileHistoryIncomplete_data();
+    void externalSignerApprovalBlockedWhileHistoryIncomplete();
+#endif
     void externalSignerApprovalKeepsIncompleteSignedPsbt();
     void externalSignerApprovalLifecycleAndStaleReviewIsolation();
     void importPsbtFromFile_opensForeignUnsignedPsbtForReviewOnly();
@@ -5197,6 +5249,108 @@ void WalletQmlModelTests::externalSignerApprovalSignsImportedPsbtOnlyOnce()
     QCOMPARE(wallet->commit_calls, 1);
     QCOMPARE(std::count(wallet->fill_psbt_sign_args.begin(), wallet->fill_psbt_sign_args.end(), true), 1);
 }
+
+#ifdef BITCOIN_WALLET_HAS_HISTORY_RECOVERY_CONTROLLER
+void WalletQmlModelTests::externalSignerApprovalBlockedWhileHistoryIncomplete_data()
+{
+    QTest::addColumn<bool>("recovery_enabled");
+    QTest::addColumn<bool>("cancel_recovery");
+    QTest::newRow("disabled") << false << false;
+    QTest::newRow("waiting") << true << false;
+    QTest::newRow("cancelled") << true << true;
+}
+
+void WalletQmlModelTests::externalSignerApprovalBlockedWhileHistoryIncomplete()
+{
+    QFETCH(bool, recovery_enabled);
+    QFETCH(bool, cancel_recovery);
+
+    class RecoveryNode final : public MockNode {
+    public:
+        node::NodeContext node_context;
+        node::NodeContext* context() override { return &node_context; }
+    } node;
+
+    auto [wallet, model] = MakePasswordWalletModel(&node, [recovery_enabled](FakePasswordWallet& w) {
+        w.private_keys_disabled = true;
+        w.external_signer = true;
+        w.start_history_recovery_fn = [recovery_enabled](FakePasswordWallet& target) {
+            if (recovery_enabled) {
+                target.emitHistoryRecoveryState({
+                    .phase = interfaces::HistoryRecoveryPhase::WaitingForNode,
+                    .started = true,
+                    .active = false,
+                    .incomplete = true,
+                });
+            } else {
+                target.emitHistoryRecoveryState({
+                    .phase = interfaces::HistoryRecoveryPhase::Disabled,
+                    .started = true,
+                    .active = false,
+                    .incomplete = false,
+                });
+            }
+        };
+    });
+    QVERIFY(model);
+
+    model->compactFilterRecovery()->start();
+    if (recovery_enabled) {
+        QTRY_COMPARE(model->compactFilterRecovery()->state(), WalletHistoryRecoveryController::State::WaitingForNode);
+    } else {
+        QTRY_COMPARE(model->compactFilterRecovery()->state(), WalletHistoryRecoveryController::State::Disabled);
+    }
+    if (cancel_recovery) model->compactFilterRecovery()->cancel();
+    QCOMPARE(model->historyIncomplete(), recovery_enabled);
+
+    const PartiallySignedTransaction psbt{MakeReviewPsbt()};
+    const COutPoint owned_outpoint{FirstInputPrevout(psbt)};
+    wallet->txin_is_mine_fn = [owned_outpoint](const CTxIn& txin) {
+        return txin.prevout == owned_outpoint;
+    };
+    wallet->fill_psbt_fn = [wallet](const common::PSBTFillOptions& options,
+                                    size_t* n_signed,
+                                    PartiallySignedTransaction& psbt_arg,
+                                    bool& complete) {
+        const bool sign{options.sign};
+        wallet->fill_psbt_sign_args.push_back(sign);
+        if (n_signed) *n_signed = 1;
+        if (sign) CompleteReviewPsbt(psbt_arg);
+        complete = false;
+        return std::nullopt;
+    };
+
+    QTemporaryDir temp_dir;
+    QVERIFY(temp_dir.isValid());
+    const QString path{WritePsbt(psbt, temp_dir, QStringLiteral("external-recovery.psbt"))};
+    QVERIFY(!path.isEmpty());
+    QCOMPARE(ImportPsbtFromFileAndWait(*model, path), WalletPayment::PsbtImportResult::WalletCanSign);
+
+    QSignalSpy succeeded_spy{model->payment(), &WalletPayment::externalSignerApprovalSucceeded};
+    QSignalSpy failed_spy{model->payment(), &WalletPayment::externalSignerApprovalFailed};
+    model->payment()->approveExternalSignerTransaction();
+    if (recovery_enabled) {
+        QCOMPARE(succeeded_spy.count(), 0);
+        QCOMPARE(failed_spy.count(), 1);
+        QCOMPARE(failed_spy.at(0).at(0).toString(), QStringLiteral("Finish wallet history recovery before spending."));
+        QCOMPARE(std::count(wallet->fill_psbt_sign_args.begin(), wallet->fill_psbt_sign_args.end(), true), 0);
+        QVERIFY(!model->payment()->sendTransaction());
+        QCOMPARE(wallet->commit_calls, 0);
+        const QString saved_path{temp_dir.filePath(QStringLiteral("unsigned.psbt"))};
+        QSignalSpy save_spy{model->payment(), &WalletPayment::psbtSaveFinished};
+        QVERIFY(model->payment()->saveCurrentTransactionAsPsbt(saved_path));
+        QTRY_COMPARE(save_spy.count(), 1);
+        QCOMPARE(save_spy.at(0).at(0).toString(), QString{});
+        QFile saved{saved_path};
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), PsbtQmlModel::SerializePsbtRaw(psbt));
+        return;
+    }
+    QTRY_COMPARE(succeeded_spy.count(), 1);
+    QCOMPARE(failed_spy.count(), 0);
+    QCOMPARE(std::count(wallet->fill_psbt_sign_args.begin(), wallet->fill_psbt_sign_args.end(), true), 1);
+}
+#endif
 
 void WalletQmlModelTests::externalSignerApprovalKeepsIncompleteSignedPsbt()
 {

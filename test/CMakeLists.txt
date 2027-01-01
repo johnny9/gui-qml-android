@@ -92,6 +92,8 @@ add_executable(bitcoinqml_unit_tests
   test_walletdescriptorsmodel.cpp
   test_walletsecuritymodel.cpp
   test_wallethistory.cpp
+  test_wallethistoryrecoverybackend.cpp
+  test_wallethistoryrecoverycontroller.cpp
   test_walletcoins.cpp
   test_walletsession.cpp
   test_display_settings.cpp
@@ -109,6 +111,7 @@ add_executable(bitcoinqml_unit_tests
   test_rpcconsolemodel.cpp
   test_sendrecipientslistmodel.cpp
   test_signverifymessagemodel.cpp
+  test_snapshotmodel.cpp
   test_syncprogresstracker.cpp
   test_urlopener.cpp
   test_coinslistmodel.cpp

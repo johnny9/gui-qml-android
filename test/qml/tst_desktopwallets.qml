@@ -119,6 +119,21 @@ TestCase {
         compare(balanceText.font.weight, optionsModel.moneyFont.weight)
     }
 
+    function test_wallet_badge_hides_balance_while_history_is_incomplete() {
+        const page = createDesktopWallets()
+        const badge = findChild(page, "walletBadge")
+        const balanceText = findChild(page, "walletBadgeBalanceText")
+        const recoveryText = findChild(page, "walletBadgeRecoveryText")
+        verify(balanceText !== null)
+        verify(recoveryText !== null)
+        badge.historyIncomplete = true
+        verify(!balanceText.visible)
+        verify(recoveryText.visible)
+        badge.historyIncomplete = false
+        verify(balanceText.visible)
+        verify(!recoveryText.visible)
+    }
+
     function test_wallet_badge_balance_updates_unit_suffix() {
         const originalUnit = optionsModel.displayUnit
         const page = createDesktopWallets()
@@ -338,6 +353,45 @@ TestCase {
             compare(typeIcon.visible, false)
         } finally {
             testWalletModel.available = true
+        }
+    }
+
+    function test_wallet_badge_hides_balance_and_blocks_send_while_history_incomplete() {
+        const page = createDesktopWallets()
+        const badge = findChild(page, "walletBadge")
+        const balanceText = findChild(badge, "walletBadgeBalanceText")
+        const recoveryText = findChild(badge, "walletBadgeRecoveryText")
+        const banner = findChild(page, "walletHistoryRecoveryBanner")
+        verify(badge !== null)
+        verify(balanceText !== null)
+        verify(recoveryText !== null)
+        verify(banner !== null)
+        const recovery = testWalletModel.compactFilterRecovery
+        verify(recovery !== null)
+        try {
+            walletManager.isWalletLoaded = true
+            compare(banner.visible, false)
+            verify(balanceText.visible)
+            verify(!recoveryText.visible)
+
+            recovery.setStateForTest(WalletHistoryRecoveryController.Scanning, true, true, true, 0.5, "Searching wallet history: 5 of 10 blocks")
+            tryCompare(banner, "visible", true)
+            compare(badge.historyIncomplete, true)
+            verify(!balanceText.visible)
+            verify(recoveryText.visible)
+            compare(recoveryText.text, "History incomplete")
+
+            page.openSend()
+            compare(findChild(page, "sendTabButton").checked, false)
+
+            recovery.reset()
+            tryCompare(banner, "visible", false)
+            compare(badge.historyIncomplete, false)
+            verify(balanceText.visible)
+            verify(!recoveryText.visible)
+        } finally {
+            recovery.reset()
+            testWalletModel.historyIncomplete = false
         }
     }
 }

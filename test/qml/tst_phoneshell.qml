@@ -126,6 +126,8 @@ TestCase {
         walletManager.setOpenWallets([testWalletModel])
         walletManager.setSelectedWalletObject(testWalletModel)
         testWalletModel.available = true
+        testWalletModel.historyIncomplete = false
+        testWalletModel.compactFilterRecovery.reset()
         walletListModel.reset()
         walletListModel.setWalletDirLoaded(true)
         peerTableModel.stopAutoRefresh()
@@ -656,6 +658,85 @@ TestCase {
             verify(lightBg !== darkBg, "Expected distinct light/dark colors, got: " + lightBg)
         } finally {
             Theme.paletteId = originalPaletteId
+        }
+    }
+
+    function test_phone_top_bar_and_wallet_sheet_hide_balance_when_history_incomplete() {
+        const originalIncomplete = testWalletModel.historyIncomplete
+        try {
+            testWalletModel.historyIncomplete = true
+            const bar = createTemporaryObject(topBarComponent, testCase, {
+                walletEnabled: true,
+                activeWallet: testWalletModel,
+                noWalletLoaded: false,
+                walletLoading: false,
+                noWalletsFound: false
+            })
+            verify(bar !== null)
+            const balanceText = findChild(bar, "phoneWalletPillBalance")
+            const recoveryText = findChild(bar, "phoneWalletPillRecoveryText")
+            verify(balanceText !== null && recoveryText !== null)
+            verify(!balanceText.visible)
+            verify(recoveryText.visible)
+            compare(recoveryText.text, "History incomplete")
+
+            testWalletModel.historyIncomplete = false
+            verify(balanceText.visible)
+            verify(!recoveryText.visible)
+        } finally {
+            testWalletModel.historyIncomplete = originalIncomplete
+        }
+
+        const model = createTemporaryObject(customWalletModelComponent, testCase)
+        model.append({ name: "recovering", displayName: "Recovering wallet",
+            format: "sqlite", loadState: 1, errorMessage: "",
+            balance: "12.34", balanceSatoshi: 1234000000, keySchemeKind: 0,
+            importing: false, walletSection: "open", historyIncomplete: true })
+        const sheet = createTemporaryObject(walletSheetComponent, hostWindow.contentItem, { model: model })
+        verify(sheet !== null)
+        sheet.open()
+        tryCompare(sheet, "opened", true)
+        const list = findChild(sheet, "phoneWalletSheetList")
+        verify(list !== null)
+        tryVerify(function() { return list.itemAtIndex(0) !== null })
+        const row = list.itemAtIndex(0)
+        const status = findChild(row, "phoneWalletSheetStatus_recovering")
+        verify(status !== null)
+        compare(status.text, "History incomplete")
+        verify(!status.animateUnitChanges)
+        verify(!status.hidesAmount)
+        model.setProperty(0, "historyIncomplete", false)
+        verify(status.animateUnitChanges)
+        verify(status.hidesAmount)
+        sheet.close()
+        tryCompare(sheet, "visible", false)
+    }
+
+    function test_phone_shell_shows_wallet_history_recovery_banner() {
+        const recovery = testWalletModel.compactFilterRecovery
+        verify(recovery !== null)
+        try {
+            const shell = createTemporaryObject(phoneShellComponent, hostWindow.contentItem, {
+                walletEnabled: true
+            })
+            verify(shell !== null)
+            const banner = findChild(shell, "walletHistoryRecoveryBanner")
+            verify(banner !== null)
+            compare(banner.visible, false)
+
+            recovery.setStateForTest(WalletHistoryRecoveryController.Scanning, true, true, true, 0.4, "Searching wallet history: 4 of 10 blocks")
+            tryCompare(banner, "visible", true)
+            compare(banner.recoveryState, "scanning")
+            verify(banner.recoveryIncomplete)
+
+            // openSend is blocked while history is incomplete.
+            shell.openSend()
+            compare(shell.activeTab, "node")
+
+            recovery.reset()
+            tryCompare(banner, "visible", false)
+        } finally {
+            recovery.reset()
         }
     }
 }

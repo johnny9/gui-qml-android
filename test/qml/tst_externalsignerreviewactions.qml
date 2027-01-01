@@ -19,6 +19,7 @@ TestCase {
 
         QtObject {
             id: walletDouble
+            property bool historyIncomplete: false
             readonly property QtObject payment: QtObject {
                 property int approveCalls: 0
                 property int externalSignerApprovalState: WalletPayment.ExternalSignerInitial
@@ -195,5 +196,27 @@ TestCase {
         compare(wallet.payment.approveCalls, 1)
         compare(review.approvalState, WalletPayment.ExternalSignerWaiting)
         verify(!button.enabled)
+    }
+
+    function test_incomplete_history_blocks_approval_until_recovered() {
+        const wallet = createTemporaryObject(walletComponent, this)
+        verify(wallet !== null)
+        wallet.historyIncomplete = true
+
+        const review = createTemporaryObject(reviewComponent, this, {wallet: wallet})
+        verify(review !== null)
+
+        const button = findObjectByName(review, "externalSignerApproveButton")
+        verify(button !== null)
+        verify(!button.enabled)
+        compare(review.statusText, "Finish wallet history recovery before spending.")
+
+        button.clicked()
+        compare(wallet.payment.approveCalls, 0)
+
+        wallet.historyIncomplete = false
+        verify(button.enabled)
+        button.clicked()
+        compare(wallet.payment.approveCalls, 1)
     }
 }

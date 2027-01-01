@@ -93,7 +93,8 @@ TestCase {
                 "SendCoinSelection", "SendFeeSelection", "SendRecipientEditor", "ExternalSignerPathSection", "ExternalSignerReviewActions",
                 "WalletCreationModal",
                 "BannedPeersPopup", "NodeFatalErrorPopup", "NodeInformationPopup", "NodeInformationRow",
-                "NodeRuntimeDialog", "NodeWarningsPopup", "NodeWarningRow", "SendRecipientCard"]
+                "NodeRuntimeDialog", "NodeWarningsPopup", "NodeWarningRow", "SendRecipientCard",
+                "SnapshotLoadSettings", "SnapshotStatusBanner", "WalletHistoryRecovery"]
         }
         const exemptions = {}
         for (const reason in reasons) {
