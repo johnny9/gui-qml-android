@@ -8,23 +8,22 @@
 #include <qml/models/nodemodel.h>
 
 #include <QObject>
-#include <jni.h>
 
 class AndroidNotifier : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit AndroidNotifier(const NodeModel & node_model, QObject * parent = nullptr);
+    explicit AndroidNotifier(const NodeModel& node_model, QObject* parent = nullptr);
 
 public Q_SLOTS:
     void onBlockTipHeightChanged();
-    void onNumOutboundPeersChanged();
+    void onNumPeersChanged();
     void onVerificationProgressChanged();
     void onPausedChanged();
 
 private:
-    const NodeModel & m_node_model;
+    const NodeModel& m_node_model;
 };
 
 #endif // BITCOIN_QML_ANDROIDNOTIFIER_H

@@ -1,0 +1,150 @@
+# Copyright (c) 2026-present The Bitcoin Core developers
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
+name: Android APK
+
+on:
+  pull_request:
+  push:
+    branches:
+      - '**'
+    tags-ignore:
+      - '**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    name: 'Android arm64-v8a APK (Qt 6.8.3 / NDK r28c)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      BUILD_DIR: build-android-arm64
+
+    steps:
+      - name: Configure temp directories
+        run: |
+          {
+            echo "TOOLCHAIN_ROOT=${RUNNER_TEMP}/android-toolchain"
+            echo "GRADLE_USER_HOME=${RUNNER_TEMP}/gradle-home"
+            echo "CCACHE_DIR=${RUNNER_TEMP}/ccache"
+          } >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            ca-certificates \
+            ccache \
+            cmake \
+            curl \
+            ninja-build \
+            openjdk-17-jdk \
+            pkg-config \
+            python3 \
+            python3-venv \
+            unzip \
+            xz-utils
+
+      - name: Restore Android toolchain cache
+        uses: actions/cache/restore@v6
+        id: toolchain-cache
+        with:
+          path: ${{ env.TOOLCHAIN_ROOT }}
+          key: android-arm64-toolchain-${{ hashFiles('scripts/setup-android-toolchain.sh') }}
+
+      - name: Restore Gradle cache
+        uses: actions/cache/restore@v6
+        id: gradle-cache
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}
+          key: android-gradle-${{ hashFiles('android/AndroidManifest.xml', 'cmake/Android.cmake', 'scripts/setup-android-toolchain.sh') }}
+          restore-keys: |
+            android-gradle-
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
+        id: ccache-cache
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: android-arm64-ccache-${{ github.run_id }}
+          restore-keys: |
+            android-arm64-ccache-
+
+      - name: Setup Android SDK, NDK, Qt 6, and static arm64 deps
+        run: ./scripts/setup-android-toolchain.sh "${TOOLCHAIN_ROOT}"
+
+      - name: Configure and build arm64-v8a debug APK
+        run: |
+          # shellcheck source=/dev/null
+          source "${TOOLCHAIN_ROOT}/android-env.sh"
+          mkdir -p "${GRADLE_USER_HOME}"
+          cmake -S . -B "${BUILD_DIR}" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQT_ANDROID_DEPLOYMENT_TYPE=Debug \
+            -DCMAKE_TOOLCHAIN_FILE="${QT_ANDROID_PATH}/lib/cmake/Qt6/qt.toolchain.cmake" \
+            -DQT_HOST_PATH="${QT_HOST_PATH}" \
+            -DANDROID_SDK_ROOT="${ANDROID_SDK_ROOT}" \
+            -DANDROID_NDK_ROOT="${ANDROID_NDK_ROOT}" \
+            -DANDROID_ABI="${ANDROID_ABI}" \
+            -DANDROID_PLATFORM="${ANDROID_PLATFORM}" \
+            -DCMAKE_FIND_ROOT_PATH="${ANDROID_DEPS_PREFIX}" \
+            -DCMAKE_PREFIX_PATH="${ANDROID_DEPS_PREFIX}"
+          cmake --build "${BUILD_DIR}" --target apk --parallel "$(nproc)"
+
+      - name: Verify APK artifact
+        run: |
+          # shellcheck source=/dev/null
+          source "${TOOLCHAIN_ROOT}/android-env.sh"
+          apk="${BUILD_DIR}/android-build/build/outputs/apk/debug/android-build-debug.apk"
+          so="${BUILD_DIR}/lib/libbitcoin-core-app_arm64-v8a.so"
+          test -f "${apk}"
+          test -f "${so}"
+          ls -lh "${apk}"
+          aapt2 dump badging "${apk}"
+          unzip -l "${apk}" | grep -q 'lib/arm64-v8a/libbitcoin-core-app_arm64-v8a.so'
+          unzip -l "${apk}" | grep -q 'classes.dex'
+          llvm-readelf -h "${so}" | grep -q 'AArch64'
+          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_org_bitcoincore_qt_BitcoinQtService_register'
+          llvm-readelf --dyn-syms "${so}" | grep -q 'Java_org_bitcoincore_qt_BitcoinQtService_unregister'
+
+      - name: Save Android toolchain cache
+        uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.toolchain-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.TOOLCHAIN_ROOT }}
+          key: ${{ steps.toolchain-cache.outputs.cache-primary-key }}
+
+      - name: Save Gradle cache
+        uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+      - name: Save ccache
+        uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.ccache-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
+
+      - name: Upload arm64-v8a debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: bitcoin-core-app-android-arm64-v8a-debug
+          path: ${{ env.BUILD_DIR }}/android-build/build/outputs/apk/debug/android-build-debug.apk
+          if-no-files-found: error

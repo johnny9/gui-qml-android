@@ -112,6 +112,10 @@ brew install qt@6 qrencode qtdeclarative
 export CMAKE_PREFIX_PATH="$(brew --prefix qt@6)/lib/cmake"
 ```
 
+#### Android:
+
+See [doc/build-android.md](doc/build-android.md) for cross-compiling an `arm64-v8a` Android APK with Qt 6 and the Android NDK.
+
 ### Build
 
 1. Install the required dependencies for your platform and clone the repository

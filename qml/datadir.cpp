@@ -93,14 +93,15 @@ bool IsDefaultDataDir(const QString& path)
 
 QString ValidateCustomDataDir(const QString& path)
 {
-#ifdef __ANDROID__
-    Q_UNUSED(path);
-    return QCoreApplication::translate("DataDirectory", "Custom data directories are not supported on this platform yet.");
-#else
     const QString local_path = NormalizeLocalPath(path);
     if (local_path.isEmpty()) {
         return QCoreApplication::translate("DataDirectory", "Choose a data directory.");
     }
+#ifdef __ANDROID__
+    if (!IsDefaultDataDir(local_path)) {
+        return QCoreApplication::translate("DataDirectory", "Custom data directories are not supported on this platform yet.");
+    }
+#endif
 
     QFileInfo target_info(local_path);
     if (target_info.exists()) {
@@ -135,7 +136,6 @@ QString ValidateCustomDataDir(const QString& path)
         return QCoreApplication::translate("DataDirectory", "The parent directory is not writable.");
     }
     return {};
-#endif
 }
 
 StorageSpaceResult CheckStorageSpace(const QString& path)
