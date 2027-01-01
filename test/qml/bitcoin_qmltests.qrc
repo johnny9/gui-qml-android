@@ -42,6 +42,8 @@
         <file>tst_onboardingmotion.qml</file>
         <file>tst_onboardingview.qml</file>
         <file>tst_peeractions.qml</file>
+        <file>tst_phoneonboarding.qml</file>
+        <file>tst_phoneshell.qml</file>
         <file>tst_popuppicker.qml</file>
         <file>tst_requestpayment.qml</file>
         <file>tst_searchbar.qml</file>

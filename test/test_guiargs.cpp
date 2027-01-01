@@ -16,6 +16,7 @@ class GuiArgsTests : public QObject
 
 private Q_SLOTS:
     void qmlGuiArgsParseGuiOnlyFlags();
+    void qmlGuiArgsMobileFlag();
 };
 
 void GuiArgsTests::qmlGuiArgsParseGuiOnlyFlags()
@@ -30,6 +31,7 @@ void GuiArgsTests::qmlGuiArgsParseGuiOnlyFlags()
         std::string{"-resetguisettings"},
         std::string{"-lang=de"},
         std::string{"-min"},
+        std::string{"-mobile"},
         std::string{"-reverselayout"},
 #ifdef ENABLE_TEST_AUTOMATION
         std::string{"-test-automation=/tmp/test-bridge.sock"},
@@ -45,12 +47,47 @@ void GuiArgsTests::qmlGuiArgsParseGuiOnlyFlags()
     QVERIFY(args.GetBoolArg("-choosedatadir", false));
     QVERIFY(args.GetBoolArg("-resetguisettings", false));
     QVERIFY(args.GetBoolArg("-min", false));
+    QVERIFY(args.GetBoolArg("-mobile", false));
     QVERIFY(args.GetBoolArg("-reverselayout", false));
     QCOMPARE(args.GetArg("-lang", ""), std::string{"de"});
 #ifdef ENABLE_TEST_AUTOMATION
     QCOMPARE(args.GetArg("-test-automation", ""), std::string{"/tmp/test-bridge.sock"});
     QCOMPARE(args.GetArg("-test-settings-dir", ""), std::string{"/tmp/qml-settings"});
 #endif
+}
+
+void GuiArgsTests::qmlGuiArgsMobileFlag()
+{
+    {
+        ArgsManager args;
+        SetupQmlGuiArgs(args);
+
+        std::string parse_error;
+        const std::vector<const char*> raw_argv{"bitcoinqml"};
+        QVERIFY2(args.ParseParameters(static_cast<int>(raw_argv.size()), raw_argv.data(), parse_error), parse_error.c_str());
+        QVERIFY(!args.GetBoolArg("-mobile", false));
+        QVERIFY(args.GetBoolArg("-mobile", true));
+    }
+
+    {
+        ArgsManager args;
+        SetupQmlGuiArgs(args);
+
+        std::string parse_error;
+        const std::vector<const char*> raw_argv{"bitcoinqml", "-mobile=1"};
+        QVERIFY2(args.ParseParameters(static_cast<int>(raw_argv.size()), raw_argv.data(), parse_error), parse_error.c_str());
+        QVERIFY(args.GetBoolArg("-mobile", false));
+    }
+
+    {
+        ArgsManager args;
+        SetupQmlGuiArgs(args);
+
+        std::string parse_error;
+        const std::vector<const char*> raw_argv{"bitcoinqml", "-nomobile"};
+        QVERIFY2(args.ParseParameters(static_cast<int>(raw_argv.size()), raw_argv.data(), parse_error), parse_error.c_str());
+        QVERIFY(!args.GetBoolArg("-mobile", true));
+    }
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN
