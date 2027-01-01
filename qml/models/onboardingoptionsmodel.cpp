@@ -38,12 +38,20 @@ OnboardingOptionsModel::OnboardingOptionsModel(execution::Executor& executor, st
 {
     m_core_settings.setAfterChangeHandler([this](const QmlCoreSettings::Change& change, CoreSettingsModel::ChangeOrigin origin) {
         QmlCoreSettings::EmitCoreSettingSignals(*this, change);
-        if (origin == CoreSettingsModel::ChangeOrigin::User &&
-            (QmlCoreSettings::PruneChanged(change) || QmlCoreSettings::PruneSizeGBChanged(change) ||
-             change.before.prune_target_mib != change.after.prune_target_mib)) {
-            m_prune_auto_recommended = false;
-            clearUnchangedStorageSelection();
-            emitStorageStatusChanged();
+        if (origin == CoreSettingsModel::ChangeOrigin::User) {
+            if (QmlCoreSettings::BlockFilterIndexChanged(change)) {
+                m_block_filter_index_auto_recommended = false;
+                m_block_filter_index_user_touched = true;
+                emitStorageStatusChanged();
+            } else if (QmlCoreSettings::PruneChanged(change) || QmlCoreSettings::PruneSizeGBChanged(change) ||
+                       change.before.prune_target_mib != change.after.prune_target_mib) {
+                m_prune_auto_recommended = false;
+                if (QmlCoreSettings::PruneChanged(change)) {
+                    syncAutomaticBlockFilterIndexForPrune(change.after.prune);
+                }
+                clearUnchangedStorageSelection();
+                emitStorageStatusChanged();
+            }
         }
     });
 
@@ -241,6 +249,8 @@ void OnboardingOptionsModel::setDataDir(const QString& path)
         // with settings edited before changing directories.
         m_core_settings.clearTouchedSettings();
         m_prune_auto_recommended = false;
+        m_block_filter_index_auto_recommended = false;
+        m_block_filter_index_user_touched = false;
         m_data_dir = effective;
         Q_EMIT dataDirChanged(m_data_dir);
     }
@@ -258,11 +268,17 @@ void OnboardingOptionsModel::setPruneSizeGB(int prune_size_gb)
     m_core_settings.changePruneSizeGB(prune_size_gb);
 }
 
+void OnboardingOptionsModel::setBlockFilterIndex(bool block_filter_index)
+{
+    m_core_settings.changeBlockFilterIndex(block_filter_index);
+}
+
 QString OnboardingOptionsModel::commitPruneSizeGB(const QString& text, const QString& locale_name)
 {
+    const int reserved_gb = assumedChainstateSize() + (blockFilterIndex() ? assumedBlockFilterIndexSize() : 0);
     int maximum = !storageCheckPending() && !storageAvailableText().isEmpty()
-        ? std::max(0, storageAvailableGB() - assumedChainstateSize())
-        : std::numeric_limits<int>::max() - assumedChainstateSize();
+        ? std::max(0, storageAvailableGB() - reserved_gb)
+        : std::numeric_limits<int>::max() - reserved_gb;
     // An existing pruned node already holds its blocks. Keeping or lowering
     // its target needs no more free space, so low space must not block it.
     if (existingProfile() && currentPruneTargetMiB() > 1) {
@@ -294,6 +310,7 @@ void OnboardingOptionsModel::selectStorage(bool prune, int prune_size_gb)
     m_core_settings.changePrune(prune);
     if (prune) m_core_settings.changePruneSizeGB(prune_size_gb);
     m_core_settings.markTouched(QStringLiteral("prune"));
+    syncAutomaticBlockFilterIndexForPrune(prune);
     clearUnchangedStorageSelection();
     m_prune_auto_recommended = false;
     emitStorageStatusChanged();
@@ -491,6 +508,24 @@ void OnboardingOptionsModel::applyAutomaticPruneRecommendation()
     const bool should_prune = QmlOnboardingStorage::ShouldRecommendPrune(storageState());
     m_core_settings.changePruneRecommendation(should_prune, DEFAULT_PRUNE_TARGET_GB, should_prune);
     m_prune_auto_recommended = should_prune;
+    syncAutomaticBlockFilterIndexForPrune(should_prune);
+}
+
+void OnboardingOptionsModel::syncAutomaticBlockFilterIndexForPrune(bool prune_enabled)
+{
+    if (m_profile.existing_profile || m_block_filter_index_user_touched) return;
+
+    const QVariantMap status = m_core_settings.statuses().value(QStringLiteral("blockfilterindex")).toMap();
+    if (!status.value(QStringLiteral("canEdit"), true).toBool()) return;
+    if (status.value(QStringLiteral("source")).toString() != QStringLiteral("default")) return;
+
+    if (prune_enabled) {
+        m_core_settings.changeBlockFilterIndexRecommendation(true, /*mark_touched=*/true);
+        m_block_filter_index_auto_recommended = true;
+    } else if (m_block_filter_index_auto_recommended) {
+        m_core_settings.changeBlockFilterIndexRecommendation(m_preview_values.block_filter_index, /*mark_touched=*/false);
+        m_block_filter_index_auto_recommended = false;
+    }
 }
 
 void OnboardingOptionsModel::emitStorageStatusChanged()
@@ -508,8 +543,10 @@ QmlOnboardingStorage::State OnboardingOptionsModel::storageState() const
     state.error_text = m_storage_error_text;
     state.assumed_blockchain_size_gb = m_assumed_blockchain_size;
     state.assumed_chainstate_size_gb = m_assumed_chainstate_size;
+    state.assumed_block_filter_index_size_gb = m_assumed_block_filter_index_size;
     state.prune = m_core_settings.values().prune;
     state.prune_size_gb = m_core_settings.values().prune_size_gb;
+    state.block_filter_index = m_core_settings.values().block_filter_index;
     state.existing_profile = m_profile.existing_profile;
     return state;
 }
@@ -663,6 +700,7 @@ void OnboardingOptionsModel::applyPreview(const QmlOnboardingSettings::PreviewRe
 
     const int old_assumed_blockchain_size = m_assumed_blockchain_size;
     const int old_assumed_chainstate_size = m_assumed_chainstate_size;
+    const int old_assumed_block_filter_index_size = m_assumed_block_filter_index_size;
     const bool old_existing_profile = m_profile.existing_profile;
     m_resolved_data_dir = preview.resolved_data_dir.isEmpty() ? m_data_dir : preview.resolved_data_dir;
     m_resolved_chain = preview.resolved_chain;
@@ -672,6 +710,7 @@ void OnboardingOptionsModel::applyPreview(const QmlOnboardingSettings::PreviewRe
     m_effective_reset = preview.effective_reset;
     m_assumed_blockchain_size = preview.assumed_blockchain_size;
     m_assumed_chainstate_size = preview.assumed_chainstate_size;
+    m_assumed_block_filter_index_size = preview.assumed_block_filter_index_size;
     m_profile = preview.profile;
     m_preview_values = preview.values;
     m_current_prune_target_mib = preview.prune_target_mib;
@@ -679,7 +718,13 @@ void OnboardingOptionsModel::applyPreview(const QmlOnboardingSettings::PreviewRe
         m_core_settings.changePruneRecommendation(preview.values.prune, preview.values.prune_size_gb, /*mark_touched=*/false);
         m_prune_auto_recommended = false;
     }
-    if (old_assumed_blockchain_size != m_assumed_blockchain_size || old_assumed_chainstate_size != m_assumed_chainstate_size) {
+    if (m_profile.existing_profile && m_block_filter_index_auto_recommended) {
+        m_core_settings.changeBlockFilterIndexRecommendation(preview.values.block_filter_index, /*mark_touched=*/false);
+        m_block_filter_index_auto_recommended = false;
+    }
+    if (old_assumed_blockchain_size != m_assumed_blockchain_size ||
+        old_assumed_chainstate_size != m_assumed_chainstate_size ||
+        old_assumed_block_filter_index_size != m_assumed_block_filter_index_size) {
         Q_EMIT assumedSizesChanged();
         emitStorageStatusChanged();
     }

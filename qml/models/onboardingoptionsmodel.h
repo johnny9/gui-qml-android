@@ -40,6 +40,7 @@ class OnboardingOptionsModel : public QObject
     Q_PROPERTY(QUrl getDefaultDataDirectory READ getDefaultDataDirectory CONSTANT)
     Q_PROPERTY(bool prune READ prune WRITE setPrune NOTIFY pruneChanged)
     Q_PROPERTY(int pruneSizeGB READ pruneSizeGB WRITE setPruneSizeGB NOTIFY pruneSizeGBChanged)
+    Q_PROPERTY(bool blockFilterIndex READ blockFilterIndex WRITE setBlockFilterIndex NOTIFY blockFilterIndexChanged)
     Q_PROPERTY(bool listen READ listen WRITE setListen NOTIFY listenChanged)
     Q_PROPERTY(bool natpmp READ natpmp WRITE setNatpmp NOTIFY natpmpChanged)
     Q_PROPERTY(bool server READ server WRITE setServer NOTIFY serverChanged)
@@ -59,6 +60,7 @@ class OnboardingOptionsModel : public QObject
     Q_PROPERTY(bool proxySettingsDirty READ dirtyState CONSTANT)
     Q_PROPERTY(int assumedBlockchainSize READ assumedBlockchainSize NOTIFY assumedSizesChanged)
     Q_PROPERTY(int assumedChainstateSize READ assumedChainstateSize NOTIFY assumedSizesChanged)
+    Q_PROPERTY(int assumedBlockFilterIndexSize READ assumedBlockFilterIndexSize NOTIFY assumedSizesChanged)
     Q_PROPERTY(bool existingProfile READ existingProfile NOTIFY storageStatusChanged)
     Q_PROPERTY(qint64 currentPruneTargetMiB READ currentPruneTargetMiB NOTIFY storageStatusChanged)
     Q_PROPERTY(bool keepingCurrentStorage READ keepingCurrentStorage NOTIFY storageStatusChanged)
@@ -107,6 +109,8 @@ public:
     int pruneSizeGB() const { return m_core_settings.values().prune_size_gb; }
     void setPruneSizeGB(int prune_size_gb);
     Q_INVOKABLE QString commitPruneSizeGB(const QString& text, const QString& locale_name);
+    bool blockFilterIndex() const { return m_core_settings.values().block_filter_index; }
+    void setBlockFilterIndex(bool block_filter_index);
     bool listen() const { return m_core_settings.values().listen; }
     void setListen(bool listen);
     bool natpmp() const { return m_core_settings.values().natpmp; }
@@ -132,6 +136,7 @@ public:
     bool dirtyState() const { return false; }
     int assumedBlockchainSize() const { return m_assumed_blockchain_size; }
     int assumedChainstateSize() const { return m_assumed_chainstate_size; }
+    int assumedBlockFilterIndexSize() const { return m_assumed_block_filter_index_size; }
     bool existingProfile() const { return m_profile.existing_profile; }
     qint64 currentPruneTargetMiB() const { return m_current_prune_target_mib; }
     bool keepingCurrentStorage() const { return existingProfile() && !m_core_settings.isTouched(QStringLiteral("prune")); }
@@ -167,6 +172,7 @@ Q_SIGNALS:
     void dataDirChanged(QString path);
     void pruneChanged(bool prune);
     void pruneSizeGBChanged(int prune_size_gb);
+    void blockFilterIndexChanged(bool block_filter_index);
     void listenChanged(bool listen);
     void natpmpChanged(bool natpmp);
     void serverChanged(bool server);
@@ -199,6 +205,7 @@ private:
     void startStorageCheck(uint64_t request_id, const QString& path);
     void applyStorageCheckResult(uint64_t request_id, const QmlDataDir::StorageSpaceResult& result);
     void applyAutomaticPruneRecommendation();
+    void syncAutomaticBlockFilterIndexForPrune(bool prune_enabled);
     void clearUnchangedStorageSelection();
     void emitStorageStatusChanged();
     QmlCoreSettings::Values coreValues() const;
@@ -245,12 +252,15 @@ private:
     int64_t m_current_prune_target_mib{0};
     int m_assumed_blockchain_size{0};
     int m_assumed_chainstate_size{0};
+    int m_assumed_block_filter_index_size{0};
     uint64_t m_storage_request_id{0};
     uint64_t m_storage_available_bytes{0};
     bool m_storage_check_in_flight{false};
     bool m_storage_check_pending{false};
     bool m_storage_result_valid{false};
     bool m_prune_auto_recommended{false};
+    bool m_block_filter_index_auto_recommended{false};
+    bool m_block_filter_index_user_touched{false};
     QString m_storage_check_path;
     QString m_storage_path_message;
     QString m_storage_error_text;

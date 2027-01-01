@@ -63,6 +63,7 @@ class OptionsQmlModel : public QObject
     Q_PROPERTY(bool natpmp READ natpmp WRITE setNatpmp NOTIFY natpmpChanged)
     Q_PROPERTY(bool prune READ prune WRITE setPrune NOTIFY pruneChanged)
     Q_PROPERTY(int pruneSizeGB READ pruneSizeGB WRITE setPruneSizeGB NOTIFY pruneSizeGBChanged)
+    Q_PROPERTY(bool blockFilterIndex READ blockFilterIndex WRITE setBlockFilterIndex NOTIFY blockFilterIndexChanged)
     Q_PROPERTY(int scriptThreads READ scriptThreads WRITE setScriptThreads NOTIFY scriptThreadsChanged)
     Q_PROPERTY(bool server READ server WRITE setServer NOTIFY serverChanged)
     Q_PROPERTY(QString dataDir READ dataDir WRITE setDataDir NOTIFY dataDirChanged)
@@ -127,6 +128,8 @@ public:
     int pruneSizeGB() const { return m_core_settings.values().prune_size_gb; }
     void setPruneSizeGB(int new_prune_size);
     Q_INVOKABLE QString commitPruneSizeGB(const QString& text, const QString& locale_name);
+    bool blockFilterIndex() const { return m_core_settings.values().block_filter_index; }
+    void setBlockFilterIndex(bool enabled);
     int scriptThreads() const { return m_script_threads; }
     void setScriptThreads(int new_script_threads);
     Q_INVOKABLE QString commitScriptThreads(const QString& text, const QString& locale_name);
@@ -211,6 +214,7 @@ Q_SIGNALS:
     void natpmpChanged(bool new_natpmp);
     void pruneChanged(bool new_prune);
     void pruneSizeGBChanged(int new_prune_size_gb);
+    void blockFilterIndexChanged(bool enabled);
     void scriptThreadsChanged(int new_script_threads);
     void serverChanged(bool new_server);
     void customDataDirStringChanged(QString new_custom_datadir_string);

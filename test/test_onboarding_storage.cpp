@@ -43,6 +43,7 @@ private Q_SLOTS:
     void existingProfileDoesNotRecommendPruneOrRequireFreshChainSpace();
     void existingProfileBelowOperationalMinimumWarns();
     void existingProfileCanChangeStorageWithoutFreshDownloadSpace();
+    void blockFilterIndexAddsToPrunedAndFullEstimatesWithoutRaisingMinimum();
 };
 
 void OnboardingStorageTests::pendingCheckReturnsCheckingStatus()
@@ -206,6 +207,34 @@ void OnboardingStorageTests::existingProfileCanChangeStorageWithoutFreshDownload
         QCOMPARE(info.selected_required_gb, 1);
         QVERIFY(info.warning_text.isEmpty());
     }
+}
+
+void OnboardingStorageTests::blockFilterIndexAddsToPrunedAndFullEstimatesWithoutRaisingMinimum()
+{
+    auto state = MakeState();
+    state.available_bytes = GB(100);
+    state.prune = true;
+    state.block_filter_index = true;
+    state.assumed_block_filter_index_size_gb = ASSUMED_BLOCK_FILTER_INDEX_SIZE_GB;
+
+    const auto pruned_info = QmlOnboardingStorage::Evaluate(state);
+    QCOMPARE(pruned_info.minimum_required_gb, 14);
+    QCOMPARE(pruned_info.pruned_required_gb, 27);
+    QCOMPARE(pruned_info.full_required_gb, 625);
+    QCOMPARE(pruned_info.selected_required_gb, 27);
+    QVERIFY(pruned_info.enough_for_selected);
+    QVERIFY(!pruned_info.enough_for_full);
+
+    state.available_bytes = GB(20);
+    const auto tight_info = QmlOnboardingStorage::Evaluate(state);
+    QVERIFY(!tight_info.enough_for_selected);
+    QCOMPARE(tight_info.warning_text, QStringLiteral("About 27GB is needed for the selected storage option."));
+
+    state.block_filter_index = false;
+    const auto off_info = QmlOnboardingStorage::Evaluate(state);
+    QCOMPARE(off_info.pruned_required_gb, 14);
+    QCOMPARE(off_info.selected_required_gb, 14);
+    QVERIFY(off_info.enough_for_selected);
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

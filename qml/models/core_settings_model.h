@@ -109,11 +109,13 @@ public:
     QmlCoreSettings::Change changePrune(bool prune);
     QmlCoreSettings::Change changePruneSizeGB(int prune_size_gb);
     QString commitPruneSizeGB(const QString& text, const QString& locale_name, int maximum = std::numeric_limits<int>::max());
+    QmlCoreSettings::Change changeBlockFilterIndex(bool enabled);
     QmlCoreSettings::Change changeProxyEnabled(bool enabled);
     QmlCoreSettings::Change changeTorEnabled(bool enabled);
     QmlCoreSettings::Change changeProxyLocation(const QString& location);
     QmlCoreSettings::Change changeTorLocation(const QString& location);
     QmlCoreSettings::Change changePruneRecommendation(bool prune, int prune_size_gb, bool mark_touched);
+    QmlCoreSettings::Change changeBlockFilterIndexRecommendation(bool enabled, bool mark_touched);
     QmlCoreSettings::Change applyPreviewValuesPreservingTouched(const QmlCoreSettings::Values& values, const QVariantMap& statuses);
 
     bool setListen(bool listen) { return QmlCoreSettings::ValuesChanged(changeListen(listen)); }
@@ -121,6 +123,7 @@ public:
     bool setServer(bool server) { return QmlCoreSettings::ValuesChanged(changeServer(server)); }
     bool setPrune(bool prune) { return QmlCoreSettings::ValuesChanged(changePrune(prune)); }
     bool setPruneSizeGB(int prune_size_gb) { return QmlCoreSettings::ValuesChanged(changePruneSizeGB(prune_size_gb)); }
+    bool setBlockFilterIndex(bool enabled) { return QmlCoreSettings::ValuesChanged(changeBlockFilterIndex(enabled)); }
     bool setProxyEnabled(bool enabled) { return QmlCoreSettings::ValuesChanged(changeProxyEnabled(enabled)); }
     bool setTorEnabled(bool enabled) { return QmlCoreSettings::ValuesChanged(changeTorEnabled(enabled)); }
     bool commitProxyLocation(const QString& location) { return changeProxyLocation(location).accepted; }

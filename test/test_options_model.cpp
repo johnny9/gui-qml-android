@@ -254,6 +254,9 @@ private Q_SLOTS: // NOLINT(readability-redundant-access-specifiers)
     void onboardingLowSpaceAllowsLoweringExistingPruneTarget();
     void closeAdmissionThenBeginShutdownEmitsFinishedOnce();
     void closeAdmissionRejectsNewWritesWhilePendingWriteDrains();
+    void blockFilterIndexCoreSettingsRoundTrip();
+    void blockFilterIndexOnboardingAndExistingProfileBehavior();
+    void blockFilterIndexRuntimeTogglePersistsAndMarksDirty();
 
 private: // NOLINT(readability-redundant-access-specifiers)
     std::unique_ptr<QTemporaryDir> m_qsettings_dir;
@@ -6959,6 +6962,113 @@ void OptionsModelTests::closeAdmissionRejectsNewWritesWhilePendingWriteDrains()
     QVERIFY(!model.settingsPending());
     QCOMPARE(settings.value(SettingsKeys::HIDE_AMOUNTS).toBool(), true);
     QVERIFY(!settings.contains(SettingsKeys::DISPLAY_UNIT));
+}
+
+void OptionsModelTests::blockFilterIndexCoreSettingsRoundTrip()
+{
+    QVERIFY(!QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{}));
+    QVERIFY(!QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{false}));
+    QVERIFY(!QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{std::string{"0"}}));
+    QVERIFY(!QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{0}));
+    QVERIFY(QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{true}));
+    QVERIFY(QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{1}));
+    QVERIFY(QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{std::string{"1"}}));
+    QVERIFY(QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{std::string{""}}));
+    QVERIFY(QmlCoreSettings::BlockFilterIndexEnabled(common::SettingsValue{std::string{"basic"}}));
+
+    QCOMPARE(QmlCoreSettings::BlockFilterIndexSetting(true).get_str(), std::string{"1"});
+    QCOMPARE(QmlCoreSettings::BlockFilterIndexSetting(false).get_str(), std::string{"0"});
+    QVERIFY(QmlCoreSettings::CoreSettingValuesEqual(
+        QStringLiteral("blockfilterindex"),
+        common::SettingsValue{std::string{"basic"}},
+        common::SettingsValue{std::string{"1"}}));
+    QVERIFY(QmlCoreSettings::CoreSettingValuesEqual(
+        QStringLiteral("blockfilterindex"),
+        common::SettingsValue{},
+        common::SettingsValue{std::string{"0"}}));
+}
+
+void OptionsModelTests::blockFilterIndexOnboardingAndExistingProfileBehavior()
+{
+    SavedGuiDataDirSettings saved_settings;
+    QTemporaryDir fresh_dir;
+    QTemporaryDir existing_dir;
+    QVERIFY(fresh_dir.isValid());
+    QVERIFY(existing_dir.isValid());
+    QFile conf(existing_dir.filePath(QStringLiteral("bitcoin.conf")));
+    QVERIFY(conf.open(QIODevice::WriteOnly | QIODevice::Text));
+    QVERIFY(conf.write("prune=4096\n") > 0);
+    conf.close();
+
+    execution::ThreadPool pool;
+    OnboardingOptionsModel model(pool, TestArgvWithDataDir(fresh_dir.path()), /*can_listen_ipc=*/false);
+    QTRY_VERIFY(!model.validationPending());
+    QTRY_VERIFY(!model.storageCheckPending());
+    QVERIFY(!model.existingProfile());
+
+    // Selecting pruned on a fresh profile enables compact block filters by default.
+    model.selectStorage(true, DEFAULT_PRUNE_TARGET_GB);
+    QVERIFY(model.prune());
+    QVERIFY(model.blockFilterIndex());
+    QVERIFY(model.applyRequest().touched_settings.contains(QStringLiteral("blockfilterindex")));
+
+    // Switching back to full reverts the auto-enabled recommendation.
+    model.selectStorage(false, DEFAULT_PRUNE_TARGET_GB);
+    QVERIFY(!model.prune());
+    QVERIFY(!model.blockFilterIndex());
+    QVERIFY(!model.applyRequest().touched_settings.contains(QStringLiteral("blockfilterindex")));
+
+    // Explicitly turning it off in onboarding sticks across subsequent storage mode changes.
+    model.selectStorage(true, DEFAULT_PRUNE_TARGET_GB);
+    QVERIFY(model.blockFilterIndex());
+    model.setBlockFilterIndex(false);
+    QVERIFY(!model.blockFilterIndex());
+    model.selectStorage(false, DEFAULT_PRUNE_TARGET_GB);
+    model.selectStorage(true, DEFAULT_PRUNE_TARGET_GB);
+    QVERIFY(!model.blockFilterIndex());
+    QVERIFY(model.applyRequest().touched_settings.contains(QStringLiteral("blockfilterindex")));
+
+    ArgsManager args;
+    std::string parse_error;
+    QVERIFY2(PrepareTestArgs(args, TestArgvWithDataDir(fresh_dir.path()), parse_error), parse_error.c_str());
+    PrepareAndFinalizeModelApply(model, args);
+    QCOMPARE(args.GetArg("-blockfilterindex", ""), std::string{"0"});
+
+    // Existing pruned profile does NOT auto-enable blockfilterindex.
+    OnboardingOptionsModel existing_model(pool, TestArgvWithDataDir(existing_dir.path()), /*can_listen_ipc=*/false);
+    QTRY_VERIFY(!existing_model.validationPending());
+    QTRY_VERIFY(!existing_model.storageCheckPending());
+    QVERIFY(existing_model.existingProfile());
+    QVERIFY(existing_model.prune());
+    QVERIFY(!existing_model.blockFilterIndex());
+    QVERIFY(!existing_model.applyRequest().touched_settings.contains(QStringLiteral("blockfilterindex")));
+}
+
+void OptionsModelTests::blockFilterIndexRuntimeTogglePersistsAndMarksDirty()
+{
+    MockNode node;
+    ArgsManager model_args;
+    QTemporaryDir model_settings_dir;
+    QVERIFY(model_settings_dir.isValid());
+    PrepareRuntimePersistence(node, model_args, model_settings_dir);
+    TestNodeSession ts{node};
+    OptionsQmlModel model(ts.session, ts.preferences, model_args);
+    QTRY_VERIFY(model.settingsReady());
+    QTRY_VERIFY(!model.settingsPending());
+    QVERIFY(!model.blockFilterIndex());
+    QVERIFY(!model.storageSettingsDirty());
+
+    model.setBlockFilterIndex(true);
+    QTRY_VERIFY(!model.settingsPending());
+    QVERIFY(model.blockFilterIndex());
+    QVERIFY(model.storageSettingsDirty());
+    QCOMPARE(ReadRwSetting(model_args, "blockfilterindex").get_str(), std::string{"1"});
+
+    model.setBlockFilterIndex(false);
+    QTRY_VERIFY(!model.settingsPending());
+    QVERIFY(!model.blockFilterIndex());
+    QVERIFY(!model.storageSettingsDirty());
+    QCOMPARE(ReadRwSetting(model_args, "blockfilterindex").get_str(), std::string{"0"});
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

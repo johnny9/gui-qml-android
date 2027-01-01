@@ -7,7 +7,12 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QMetaObject>
 #include <QObject>
+
+#ifdef __ANDROID__
+#include <QJniObject>
+#endif
 
 class QmlQuitHandler : public QObject
 {
@@ -15,6 +20,27 @@ class QmlQuitHandler : public QObject
 public:
     QmlQuitHandler() { QCoreApplication::instance()->installEventFilter(this); }
     bool isQuitRequested() const { return m_quit_requested; }
+
+    Q_INVOKABLE bool moveToBackground()
+    {
+#ifdef __ANDROID__
+        QJniObject::callStaticMethod<void>(
+            "io/github/johnny9/bitcoincore/BitcoinQtActivity",
+            "moveToBackground",
+            "()V");
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    void requestQuitFromPlatform()
+    {
+        QMetaObject::invokeMethod(this, [this] {
+            m_quit_requested = true;
+            Q_EMIT quitRequested();
+        }, Qt::QueuedConnection);
+    }
 
 Q_SIGNALS:
     void quitRequested();

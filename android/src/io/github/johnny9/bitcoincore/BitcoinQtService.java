@@ -12,6 +12,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -24,7 +25,9 @@ public class BitcoinQtService extends Service
 {
     private static final String TAG = "BitcoinQtService";
     private static final String CHANNEL_ID = "johnny9_bitcoin_channel_id";
+    private static final String ACTION_SHUTDOWN = "io.github.johnny9.bitcoincore.ACTION_SHUTDOWN";
     private static final int NOTIFICATION_ID = 21000000;
+    private static final int REQUEST_CODE_SHUTDOWN = 1;
 
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -33,6 +36,7 @@ public class BitcoinQtService extends Service
     private boolean connected = false;
     private boolean paused = false;
     private boolean synced = false;
+    private boolean shuttingDown = false;
     private int blockHeight = 0;
     private double verificationProgress = 0.0;
 
@@ -60,6 +64,13 @@ public class BitcoinQtService extends Service
         }
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, intent, pendingIntentFlags);
 
+        Intent shutdownIntent = new Intent(this, BitcoinQtService.class);
+        shutdownIntent.setAction(ACTION_SHUTDOWN);
+        PendingIntent shutdownPendingIntent =
+                PendingIntent.getService(this, REQUEST_CODE_SHUTDOWN, shutdownIntent, pendingIntentFlags);
+        Notification.Action shutdownAction = new Notification.Action.Builder(
+                (Icon) null, "Shut down", shutdownPendingIntent).build();
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             notificationBuilder = new Notification.Builder(this, CHANNEL_ID);
         } else {
@@ -69,7 +80,8 @@ public class BitcoinQtService extends Service
                 .setSmallIcon(R.drawable.bitcoin)
                 .setContentTitle("Running Bitcoin Core (johnny9)")
                 .setOngoing(true)
-                .setContentIntent(pendingIntent);
+                .setContentIntent(pendingIntent)
+                .addAction(shutdownAction);
 
         Notification notification = notificationBuilder.build();
         try {
@@ -113,6 +125,16 @@ public class BitcoinQtService extends Service
     @Override
     public int onStartCommand(Intent intent, int flags, int startId)
     {
+        if (intent != null && ACTION_SHUTDOWN.equals(intent.getAction())) {
+            updateShuttingDown();
+            try {
+                requestShutdown();
+            } catch (UnsatisfiedLinkError e) {
+                Log.w(TAG, "Native library unavailable for shutdown request; stopping service", e);
+                stopSelf();
+            }
+            return START_NOT_STICKY;
+        }
         if (wakeLock != null && !wakeLock.isHeld()) {
             wakeLock.acquire();
         }
@@ -206,6 +228,14 @@ public class BitcoinQtService extends Service
         }
     }
 
+    public synchronized void updateShuttingDown()
+    {
+        if (!shuttingDown) {
+            shuttingDown = true;
+            updateNotification();
+        }
+    }
+
     private void updateNotification()
     {
         NotificationManager notificationManager =
@@ -214,7 +244,9 @@ public class BitcoinQtService extends Service
             return;
         }
 
-        if (paused) {
+        if (shuttingDown) {
+            notificationBuilder.setContentTitle("Shutting down...");
+        } else if (paused) {
             notificationBuilder.setContentTitle("Paused");
         } else if (!connected) {
             notificationBuilder.setContentTitle("Connecting...");
@@ -236,4 +268,5 @@ public class BitcoinQtService extends Service
 
     public native boolean register();
     public native void unregister();
+    public native void requestShutdown();
 }

@@ -21,4 +21,7 @@ inline constexpr uint64_t GB_BYTES{1000000000};
 // Default prune target displayed in QML settings (GB).
 inline constexpr int DEFAULT_PRUNE_TARGET_GB{2};
 
+// Approximate mainnet basic compact block filter index size (GB).
+inline constexpr int ASSUMED_BLOCK_FILTER_INDEX_SIZE_GB{13};
+
 #endif // BITCOIN_QML_GUICONSTANTS_H

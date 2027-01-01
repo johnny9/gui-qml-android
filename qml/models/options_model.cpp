@@ -246,7 +246,8 @@ OptionsQmlModel::Sections OptionsQmlModel::dirtySections(const QmlCoreSettings::
     Sections dirty;
     dirty.setFlag(Section::Connection, values.listen != initial.listen || values.server != initial.server);
     dirty.setFlag(Section::Storage, values.prune != initial.prune ||
-        (values.prune && (values.prune_size_gb != initial.prune_size_gb || values.prune_target_mib != initial.prune_target_mib)));
+        (values.prune && (values.prune_size_gb != initial.prune_size_gb || values.prune_target_mib != initial.prune_target_mib)) ||
+        values.block_filter_index != initial.block_filter_index);
     dirty.setFlag(Section::Proxy, values.proxy_enabled != initial.proxy_enabled ||
         (values.proxy_enabled && values.proxy_address != initial.proxy_address) ||
         values.tor_enabled != initial.tor_enabled || (values.tor_enabled && values.tor_address != initial.tor_address));
@@ -391,6 +392,11 @@ void OptionsQmlModel::setPruneSizeGB(int new_prune_size_gb)
 QString OptionsQmlModel::commitPruneSizeGB(const QString& text, const QString& locale_name)
 {
     return m_core_settings.commitPruneSizeGB(text, locale_name);
+}
+
+void OptionsQmlModel::setBlockFilterIndex(bool enabled)
+{
+    m_core_settings.changeBlockFilterIndex(enabled);
 }
 
 void OptionsQmlModel::setScriptThreads(int new_script_threads)

@@ -87,6 +87,7 @@ bool IsSessionSetting(const QString& name)
            name == QStringLiteral("natpmp") ||
            name == QStringLiteral("server") ||
            name == QStringLiteral("prune") ||
+           name == QStringLiteral("blockfilterindex") ||
            name == QStringLiteral("proxy") ||
            name == QStringLiteral("onion");
 }
@@ -173,6 +174,7 @@ const QStringList& CoreSettingNames()
         QStringLiteral("natpmp"),
         QStringLiteral("server"),
         QStringLiteral("prune"),
+        QStringLiteral("blockfilterindex"),
         QStringLiteral("dbcache"),
         QStringLiteral("par"),
         QStringLiteral("maxmempool"),
@@ -191,6 +193,7 @@ const QStringList& OnboardingCoreSettingNames()
         QStringLiteral("natpmp"),
         QStringLiteral("server"),
         QStringLiteral("prune"),
+        QStringLiteral("blockfilterindex"),
         QStringLiteral("proxy"),
         QStringLiteral("onion"),
     };
@@ -235,6 +238,26 @@ common::SettingsValue PruneSettingMiB(bool enabled, int prune_size_gb, int64_t p
     if (!enabled) return common::SettingsValue{0};
     if (prune_target_mib >= 1) return common::SettingsValue{prune_target_mib};
     return PruneSetting(true, prune_size_gb);
+}
+
+bool BlockFilterIndexEnabled(const common::SettingsValue& setting)
+{
+    if (setting.isNull()) return false;
+    if (setting.isBool()) return setting.get_bool();
+    if (setting.isNum()) return setting.getValStr() != "0";
+    if (setting.isStr()) return setting.get_str() != "0";
+    if (setting.isArray()) {
+        for (const auto& entry : setting.getValues()) {
+            if (BlockFilterIndexEnabled(entry)) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+common::SettingsValue BlockFilterIndexSetting(bool enabled)
+{
+    return common::SettingsValue{std::string{enabled ? "1" : "0"}};
 }
 
 QString DefaultProxyAddress()
@@ -300,6 +323,7 @@ Values LoadPersistentValues(interfaces::Node& node)
     values.prune_target_mib = values.prune
         ? PruneTargetMiBFromSetting(prune_setting)
         : PruneTargetMiBFromSetting(prune_prev);
+    values.block_filter_index = BlockFilterIndexEnabled(node.getPersistentSetting("blockfilterindex"));
 
     const QString proxy_setting = ProxyAddressFromSetting(node.getPersistentSetting("proxy"));
     values.proxy_enabled = !proxy_setting.isEmpty();
@@ -332,6 +356,7 @@ Values LoadEffectiveValues(ArgsManager& args)
     values.prune_target_mib = values.prune
         ? PruneTargetMiBFromSetting(prune_setting)
         : PruneTargetMiBFromSetting(prune_prev);
+    values.block_filter_index = BlockFilterIndexEnabled(args.GetSetting("-blockfilterindex"));
 
     const QString proxy_setting = ProxyAddressFromSetting(args.GetSetting("-proxy"));
     values.proxy_enabled = !proxy_setting.isEmpty();
@@ -381,6 +406,9 @@ Values LoadDisplayValues(interfaces::Node& node, ArgsManager& args)
         values.prune_size_gb = effective_values.prune_size_gb;
         values.prune_target_mib = effective_values.prune_target_mib;
     }
+    if (HasEffectiveSetting(args, QStringLiteral("blockfilterindex"))) {
+        values.block_filter_index = effective_values.block_filter_index;
+    }
     if (HasEffectiveSetting(args, QStringLiteral("proxy"))) {
         values.proxy_enabled = effective_values.proxy_enabled;
         values.proxy_address = effective_values.proxy_address;
@@ -398,6 +426,7 @@ bool ValuesEqual(const Values& left, const Values& right)
     return left.prune == right.prune &&
            left.prune_size_gb == right.prune_size_gb &&
            left.prune_target_mib == right.prune_target_mib &&
+           left.block_filter_index == right.block_filter_index &&
            left.listen == right.listen &&
            left.natpmp == right.natpmp &&
            left.server == right.server &&
@@ -442,6 +471,11 @@ bool PruneSizeGBChanged(const Change& change)
     return change.before.prune_size_gb != change.after.prune_size_gb;
 }
 
+bool BlockFilterIndexChanged(const Change& change)
+{
+    return change.before.block_filter_index != change.after.block_filter_index;
+}
+
 bool ProxyEnabledChanged(const Change& change)
 {
     return change.before.proxy_enabled != change.after.proxy_enabled;
@@ -468,6 +502,7 @@ common::SettingsValue DefaultCoreSettingValue(const QString& name)
     if (name == QStringLiteral("natpmp")) return DEFAULT_NATPMP;
     if (name == QStringLiteral("server")) return false;
     if (name == QStringLiteral("prune")) return 0;
+    if (name == QStringLiteral("blockfilterindex")) return common::SettingsValue{std::string{"0"}};
     if (name == QStringLiteral("dbcache")) return DEFAULT_KERNEL_CACHE / 1_MiB;
     if (name == QStringLiteral("par")) return DEFAULT_SCRIPTCHECK_THREADS;
     if (name == QStringLiteral("maxmempool")) return DEFAULT_MAX_MEMPOOL_SIZE_MB;
@@ -500,6 +535,9 @@ common::SettingsValue ConfigCoreSettingValue(ArgsManager& args, const QString& n
 bool CoreSettingValuesEqual(const QString& name, const common::SettingsValue& left, const common::SettingsValue& right)
 {
     if (left.isNull() && right.isNull()) return true;
+    if (name == QStringLiteral("blockfilterindex")) {
+        return BlockFilterIndexEnabled(left) == BlockFilterIndexEnabled(right);
+    }
     if (IsBoolCoreSetting(name)) {
         const std::optional<bool> left_bool = SettingToBool(left);
         const std::optional<bool> right_bool = SettingToBool(right);
@@ -696,6 +734,7 @@ common::SettingsValue Session::settingValue(const QString& name) const
     if (name == QStringLiteral("natpmp")) return m_values.natpmp;
     if (name == QStringLiteral("server")) return m_values.server;
     if (name == QStringLiteral("prune")) return PruneSettingMiB(m_values.prune, m_values.prune_size_gb, m_values.prune_target_mib);
+    if (name == QStringLiteral("blockfilterindex")) return BlockFilterIndexSetting(m_values.block_filter_index);
     if (name == QStringLiteral("proxy")) return ProxySetting(m_values.proxy_enabled, m_values.proxy_address);
     if (name == QStringLiteral("onion")) return ProxySetting(m_values.tor_enabled, m_values.tor_address);
     return {};
@@ -780,6 +819,17 @@ Change Session::changePruneSizeGB(int prune_size_gb)
     return finishChange(std::move(change), true);
 }
 
+Change Session::changeBlockFilterIndex(bool enabled)
+{
+    Change change = beginChange(QStringLiteral("blockfilterindex"));
+    if (!canEdit(QStringLiteral("blockfilterindex")) || enabled == m_values.block_filter_index) {
+        return finishChange(std::move(change), false);
+    }
+    markTouched(QStringLiteral("blockfilterindex"));
+    m_values.block_filter_index = enabled;
+    return finishChange(std::move(change), true);
+}
+
 Change Session::changeProxyEnabled(bool enabled)
 {
     Change change = beginChange(QStringLiteral("proxy"));
@@ -846,6 +896,18 @@ Change Session::changePruneRecommendation(bool prune, int prune_size_gb, bool ma
     return finishChange(std::move(change), true);
 }
 
+Change Session::changeBlockFilterIndexRecommendation(bool enabled, bool mark_touched)
+{
+    Change change = beginChange(QStringLiteral("blockfilterindex"));
+    m_values.block_filter_index = enabled;
+    if (mark_touched) {
+        m_touched_settings.insert(QStringLiteral("blockfilterindex"));
+    } else {
+        m_touched_settings.remove(QStringLiteral("blockfilterindex"));
+    }
+    return finishChange(std::move(change), true);
+}
+
 Change Session::applyPreviewValuesPreservingTouched(const Values& values, const QVariantMap& statuses)
 {
     Change change = beginChange({});
@@ -863,6 +925,9 @@ Change Session::applyPreviewValuesPreservingTouched(const Values& values, const 
         m_values.prune = values.prune;
         m_values.prune_size_gb = values.prune_size_gb;
         m_values.prune_target_mib = values.prune_target_mib;
+    }
+    if (!m_touched_settings.contains(QStringLiteral("blockfilterindex"))) {
+        m_values.block_filter_index = values.block_filter_index;
     }
     if (!m_touched_settings.contains(QStringLiteral("proxy"))) {
         m_values.proxy_enabled = values.proxy_enabled;
@@ -898,6 +963,11 @@ bool Session::setPrune(bool prune)
 bool Session::setPruneSizeGB(int prune_size_gb)
 {
     return ValuesChanged(changePruneSizeGB(prune_size_gb));
+}
+
+bool Session::setBlockFilterIndex(bool enabled)
+{
+    return ValuesChanged(changeBlockFilterIndex(enabled));
 }
 
 bool Session::setProxyEnabled(bool enabled)

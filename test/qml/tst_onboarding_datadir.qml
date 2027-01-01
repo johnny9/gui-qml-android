@@ -119,6 +119,7 @@ TestCase {
         optionsModel.existingProfile = false
         optionsModel.prune = true
         optionsModel.pruneSizeGB = 2
+        optionsModel.blockFilterIndex = false
         optionsModel.useDefaultDataDir()
         optionsModel.setCustomDataDirString("")
         optionsModel.setStorageStatusForTest(false, 123, "", "")
@@ -1244,5 +1245,40 @@ TestCase {
         } finally {
             Theme.textScale = previousScale
         }
+    }
+
+    function test_storage_popup_toggles_compact_block_filters() {
+        optionsModel.prune = true
+        optionsModel.pruneSizeGB = 2
+        optionsModel.blockFilterIndex = true
+        optionsModel.setStorageStatusForTest(false, 123, "", "")
+
+        const page = createTemporaryObject(storageAmount, this)
+        verify(page !== null)
+        const reduce = findChild(page, "storageReduceOption")
+        verify(reduce !== null)
+        verify(reduce.description.indexOf("27GB") !== -1)
+        verify(reduce.description.indexOf("compact block filters") !== -1)
+
+        const popup = openStorageSettings(page)
+        const toggle = findChild(popup, "blockFilterIndexSwitch")
+        verify(toggle !== null)
+        compare(toggle.checked, true)
+        mouseClick(toggle)
+        compare(optionsModel.blockFilterIndex, false)
+        compare(toggle.checked, false)
+        mouseClick(findChild(popup, "onboardingStorageSettingsCloseButton"))
+        tryCompare(popup, "visible", false)
+        waitForRendering(popup.parent, 1000)
+
+        verify(reduce.description.indexOf("14GB") !== -1)
+        verify(reduce.description.indexOf("compact block filters") === -1)
+
+        openStorageSettings(page)
+        mouseClick(toggle)
+        compare(optionsModel.blockFilterIndex, true)
+        mouseClick(findChild(popup, "onboardingStorageSettingsCloseButton"))
+        tryCompare(popup, "visible", false)
+        verify(reduce.description.indexOf("27GB") !== -1)
     }
 }

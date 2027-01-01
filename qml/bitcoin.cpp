@@ -676,6 +676,12 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
     // Route onboarding worker diagnostics to Core's logger as soon as logging is configured.
     qInstallMessageHandler(StartupDebugMessageHandler);
     QmlQuitHandler quit_handler;
+#ifdef __ANDROID__
+    AndroidNotifier::RegisterQuitHandler(&quit_handler);
+    const auto unregister_android_quit_handler = qScopeGuard([] {
+        AndroidNotifier::RegisterQuitHandler(nullptr);
+    });
+#endif
     ButtonKeyActivation button_key_activation;
     app.setQuitOnLastWindowClosed(false);
     const auto drain_deferred_deletes_before_application_destruction = qScopeGuard([] {
@@ -1057,6 +1063,8 @@ int BitcoinQmlApplication::run(int argc, char* argv[])
     NetworkStatusModel network_status_model;
 #ifdef __ANDROID__
     AndroidNotifier android_notifier{node_model};
+    QObject::connect(&shutdown_coordinator, &QmlShutdownCoordinator::shutdownStarted,
+                     &android_notifier, &AndroidNotifier::onShutdownStarted);
 #endif
 
     BlockClockModel block_clock_model{block_clock_history};

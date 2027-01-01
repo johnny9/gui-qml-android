@@ -21,6 +21,7 @@ SettingsPage {
     property bool onboarding: false
     property CoreSettingsModel coreSettingsModel: settingsModel.coreSettings
     readonly property CoreSettingEntryModel pruneSetting: coreSettingsModel.entry("prune")
+    readonly property CoreSettingEntryModel blockFilterIndexSetting: coreSettingsModel.entry("blockfilterindex")
     property string pruneTargetError: ""
 
     signal pruneTargetCommitted(int target)
@@ -73,7 +74,8 @@ SettingsPage {
             }
             errorText: root.pruneTargetError
             supportingText: root.pruneTargetError.length === 0 ? root.pruneSetting.infoText : ""
-            showDivider: false
+            dividerColor: Theme.color.surfaceDivider
+            showDivider: true
             onTextEdited: root.pruneTargetError = ""
             onEditingFinished: {
                 root.pruneTargetError = root.settingsModel.commitPruneSizeGB(
@@ -83,6 +85,25 @@ SettingsPage {
                     root.pruneTargetCommitted(root.pruneSetting.value)
                 }
             }
+        }
+
+        SwitchRow {
+            Layout.fillWidth: true
+            objectName: "blockFilterIndexRow"
+            title: qsTr("Compact block filters")
+            description: qsTr("Store compact block filters (~13 GB on mainnet) so pruned wallets can recover past transactions.")
+            supportingText: root.blockFilterIndexSetting.infoText.length > 0
+                ? root.blockFilterIndexSetting.infoText
+                : !root.blockFilterIndexSetting.enabled && root.pruneSetting.enabled
+                    ? (root.onboarding
+                        ? qsTr("Turning this off saves space, but pruned wallets will not be able to recover older transaction history.")
+                        : qsTr("If blocks have already been pruned, turning this back on may require reindexing after restart."))
+                    : ""
+            enabled: root.blockFilterIndexSetting.canEdit
+            switchObjectName: "blockFilterIndexSwitch"
+            checked: root.blockFilterIndexSetting.enabled
+            showDivider: false
+            onToggled: root.blockFilterIndexSetting.enabled = checked
         }
     }
 

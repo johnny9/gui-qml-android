@@ -123,6 +123,7 @@ struct PreviewResult {
     QVariantMap core_setting_statuses;
     int assumed_blockchain_size{0};
     int assumed_chainstate_size{0};
+    int assumed_block_filter_index_size{0};
     ProfileSummary profile;
 };
 

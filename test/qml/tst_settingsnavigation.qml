@@ -1729,4 +1729,36 @@ TestCase {
             testWalletModel.resetWalletSettingsTestState()
         }
     }
+
+    function test_storageSettingsTogglesCompactBlockFilters() {
+        const entry = optionsModel.coreSettings.entry("blockfilterindex")
+        const previous = entry.enabled
+        entry.enabled = false
+        try {
+            const view = createTemporaryObject(settingsViewComponent, settingsWindow.contentItem,
+                { "wallet": testWalletModel })
+            verify(view !== null)
+            view.selectSection("storage")
+            const row = findChild(view, "blockFilterIndexRow")
+            const toggle = findChild(view, "blockFilterIndexSwitch")
+            verify(row !== null)
+            verify(toggle !== null)
+            compare(toggle.checked, false)
+            verify(row.supportingText.indexOf("reindexing") !== -1)
+
+            toggle.toggle()
+            toggle.toggled()
+            compare(entry.enabled, true)
+            compare(toggle.checked, true)
+            compare(row.supportingText, "")
+
+            optionsModel.setCoreSettingStatusForTest("blockfilterindex", false, "command_line",
+                "Set by command line (-blockfilterindex).", false)
+            compare(row.enabled, false)
+            compare(row.supportingText, "Set by command line (-blockfilterindex).")
+        } finally {
+            optionsModel.clearCoreSettingStatusesForTest()
+            entry.enabled = previous
+        }
+    }
 }

@@ -33,6 +33,7 @@
 #include <QSettings>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -744,6 +745,7 @@ bool ApplyPendingCoreSettings(ArgsManager& args, const QmlOnboardingSettings::Pe
              QStringLiteral("onion"),
              QStringLiteral("server"),
              QStringLiteral("prune"),
+             QStringLiteral("blockfilterindex"),
          }) {
         settings_written = write_setting(name) && settings_written;
     }
@@ -1283,6 +1285,13 @@ PreviewResult Preview(const std::vector<std::string>& argv, bool can_listen_ipc,
     const auto chain_params = CreateChainParams(preview_args, preview_args.GetChainType());
     result.assumed_blockchain_size = static_cast<int>(chain_params->AssumedBlockchainSize());
     result.assumed_chainstate_size = static_cast<int>(chain_params->AssumedChainStateSize());
+    if (chain_params->GetChainType() == ChainType::MAIN) {
+        result.assumed_block_filter_index_size = ASSUMED_BLOCK_FILTER_INDEX_SIZE_GB;
+    } else if (result.assumed_blockchain_size > 0) {
+        result.assumed_block_filter_index_size = std::max(1, std::min(ASSUMED_BLOCK_FILTER_INDEX_SIZE_GB, result.assumed_blockchain_size / 50));
+    } else {
+        result.assumed_block_filter_index_size = 0;
+    }
     if (apply_datadir_before_config && !custom_datadir_exists) {
         result.profile.has_config_file = config_file_path_available && PathExists(preview_args.GetConfigFilePath());
         result.profile.existing_profile = result.profile.has_config_file;

@@ -18,10 +18,13 @@ ColumnLayout {
     property bool customStorage: false
     property int customStorageAmount
     signal storageSelectionChanged(bool customStorage, int customStorageAmount)
+    readonly property CoreSettingEntryModel blockFilterIndexSetting: root.coreSettingsModel.entry("blockfilterindex")
+    readonly property int filterIndexRequiredGB: root.blockFilterIndexSetting && root.blockFilterIndexSetting.enabled
+        ? (root.settingsModel.assumedBlockFilterIndexSize || 0) : 0
     readonly property int reducedStorageTargetGB: root.existingProfile && root.currentPruneTargetMiB > 1
         ? Math.ceil(root.currentPruneTargetMiB * 1024 * 1024 / 1000000000) : 2
-    readonly property int reduceRequiredGB: root.assumedChainstateSize + root.reducedStorageTargetGB
-    readonly property int fullRequiredGB: root.settingsModel.fullStorageRequiredGB || (root.assumedBlockchainSize + root.assumedChainstateSize)
+    readonly property int reduceRequiredGB: root.assumedChainstateSize + root.reducedStorageTargetGB + root.filterIndexRequiredGB
+    readonly property int fullRequiredGB: root.settingsModel.fullStorageRequiredGB || (root.assumedBlockchainSize + root.assumedChainstateSize + root.filterIndexRequiredGB)
     readonly property int availableGB: root.settingsModel.storageAvailableGB || 0
     readonly property bool hasStorageResult: root.settingsModel.storageAvailableText && !root.settingsModel.storageCheckPending
     readonly property CoreSettingEntryModel pruneSetting: root.coreSettingsModel.entry("prune")
@@ -34,7 +37,7 @@ ColumnLayout {
     readonly property int effectiveCustomStorageAmount: root.existingProfile && root.currentPruneTargetMiB > 0
         && !root.keepingCurrentStorage && root.pruneSetting.enabled
         ? root.pruneSetting.value : root.customStorage ? root.customStorageAmount : root.pruneSetting.value
-    readonly property int customRequiredGB: root.effectiveCustomStorageAmount + root.assumedChainstateSize
+    readonly property int customRequiredGB: root.effectiveCustomStorageAmount + root.assumedChainstateSize + root.filterIndexRequiredGB
 
     function hasEnoughStorage(requiredGB) {
         if (root.existingProfile) return root.settingsModel.storageEnoughForSelected
@@ -61,7 +64,9 @@ ColumnLayout {
             ? qsTr("Your current setting") : recommended ? qsTr("Recommended") : ""
         description: root.currentPruneTargetMiB === 1
             ? qsTr("Prune older blocks manually to control storage use.")
-            : qsTr("Uses about %1GB with older data pruned, suitable for regular wallet use.").arg(root.reduceRequiredGB)
+            : root.blockFilterIndexSetting && root.blockFilterIndexSetting.enabled
+                ? qsTr("Uses about %1GB with older blocks pruned and compact block filters for wallet history recovery.").arg(root.reduceRequiredGB)
+                : qsTr("Uses about %1GB with older data pruned, suitable for regular wallet use.").arg(root.reduceRequiredGB)
         enabled: root.storageOptionsEditable && root.hasEnoughStorage(root.reduceRequiredGB)
         recommended: !root.existingProfile && root.storageOptionsEditable && !root.settingsModel.storageEnoughForFull && root.hasEnoughStorage(root.reduceRequiredGB)
         // Read the model notification directly to restore native button toggles even

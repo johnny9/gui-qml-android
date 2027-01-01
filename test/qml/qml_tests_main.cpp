@@ -4601,6 +4601,7 @@ public:
     bool server() const { return m_server; }
     bool prune() const { return m_prune; }
     int pruneSizeGB() const { return m_prune_size_gb; }
+    bool blockFilterIndex() const { return m_block_filter_index; }
     bool proxyEnabled() const { return m_proxy_enabled; }
     bool torEnabled() const { return m_tor_enabled; }
     QString proxyAddress() const { return m_proxy_address; }
@@ -4624,6 +4625,7 @@ public:
     void setNatpmp(bool value) { setBool(QStringLiteral("natpmp"), m_natpmp, value); }
     void setServer(bool value) { setBool(QStringLiteral("server"), m_server, value); }
     void setPrune(bool value) { setBool(QStringLiteral("prune"), m_prune, value); }
+    void setBlockFilterIndex(bool value) { setBool(QStringLiteral("blockfilterindex"), m_block_filter_index, value); }
     void setPruneSizeGB(int value)
     {
         if (!canEdit(QStringLiteral("prune")) || value == m_prune_size_gb || value < 1) return;
@@ -4670,6 +4672,7 @@ private:
     bool m_server{false};
     bool m_prune{true};
     int m_prune_size_gb{2};
+    bool m_block_filter_index{false};
     bool m_proxy_enabled{false};
     bool m_tor_enabled{false};
     QString m_proxy_address{QStringLiteral("127.0.0.1:9050")};
@@ -4691,6 +4694,7 @@ QVariant MockCoreSettingEntryModel::value() const
     if (m_key == QStringLiteral("natpmp")) return m_model.natpmp();
     if (m_key == QStringLiteral("server")) return m_model.server();
     if (m_key == QStringLiteral("prune")) return m_model.pruneSizeGB();
+    if (m_key == QStringLiteral("blockfilterindex")) return m_model.blockFilterIndex();
     if (m_key == QStringLiteral("proxy")) return m_model.proxyAddress();
     if (m_key == QStringLiteral("onion")) return m_model.torAddress();
     return {};
@@ -4706,6 +4710,8 @@ void MockCoreSettingEntryModel::setValue(const QVariant& value)
         m_model.setServer(value.toBool());
     } else if (m_key == QStringLiteral("prune")) {
         m_model.setPruneSizeGB(value.toInt());
+    } else if (m_key == QStringLiteral("blockfilterindex")) {
+        m_model.setBlockFilterIndex(value.toBool());
     } else if (m_key == QStringLiteral("proxy")) {
         m_model.setProxyAddress(value.toString());
     } else if (m_key == QStringLiteral("onion")) {
@@ -4719,6 +4725,7 @@ bool MockCoreSettingEntryModel::enabled() const
     if (m_key == QStringLiteral("natpmp")) return m_model.natpmp();
     if (m_key == QStringLiteral("server")) return m_model.server();
     if (m_key == QStringLiteral("prune")) return m_model.prune();
+    if (m_key == QStringLiteral("blockfilterindex")) return m_model.blockFilterIndex();
     if (m_key == QStringLiteral("proxy")) return m_model.proxyEnabled();
     if (m_key == QStringLiteral("onion")) return m_model.torEnabled();
     return false;
@@ -4734,6 +4741,8 @@ void MockCoreSettingEntryModel::setEnabled(bool enabled)
         m_model.setServer(enabled);
     } else if (m_key == QStringLiteral("prune")) {
         m_model.setPrune(enabled);
+    } else if (m_key == QStringLiteral("blockfilterindex")) {
+        m_model.setBlockFilterIndex(enabled);
     } else if (m_key == QStringLiteral("proxy")) {
         m_model.setProxyEnabled(enabled);
     } else if (m_key == QStringLiteral("onion")) {
@@ -4813,6 +4822,7 @@ class MockOptionsModel : public QObject
     Q_PROPERTY(int minMaxMempoolSizeMB MEMBER m_min_max_mempool_size_mb CONSTANT)
     Q_PROPERTY(bool prune READ prune WRITE setPrune NOTIFY pruneChanged)
     Q_PROPERTY(int pruneSizeGB READ pruneSizeGB WRITE setPruneSizeGB NOTIFY pruneSizeGBChanged)
+    Q_PROPERTY(bool blockFilterIndex READ blockFilterIndex WRITE setBlockFilterIndex NOTIFY blockFilterIndexChanged)
     Q_PROPERTY(QString dataDir MEMBER m_data_dir NOTIFY dataDirChanged)
     Q_PROPERTY(QString customDataDir READ getCustomDataDirString NOTIFY customDataDirStringChanged)
     Q_PROPERTY(QString getDefaultDataDirString READ getDefaultDataDirString CONSTANT)
@@ -4836,6 +4846,7 @@ class MockOptionsModel : public QObject
     Q_PROPERTY(bool canFinish READ canFinish NOTIFY canFinishChanged)
     Q_PROPERTY(int assumedBlockchainSize MEMBER m_assumed_blockchain_size NOTIFY assumedSizesChanged)
     Q_PROPERTY(int assumedChainstateSize MEMBER m_assumed_chainstate_size NOTIFY assumedSizesChanged)
+    Q_PROPERTY(int assumedBlockFilterIndexSize MEMBER m_assumed_block_filter_index_size NOTIFY assumedSizesChanged)
     Q_PROPERTY(bool existingProfile READ existingProfile WRITE setExistingProfile NOTIFY storageStatusChanged)
     Q_PROPERTY(qint64 currentPruneTargetMiB MEMBER m_current_prune_target_mib NOTIFY storageStatusChanged)
     Q_PROPERTY(bool keepingCurrentStorage MEMBER m_keeping_current_storage NOTIFY storageStatusChanged)
@@ -4893,6 +4904,7 @@ public:
     int m_min_max_mempool_size_mb{1};
     bool m_prune{true};
     int m_prune_size_gb{2};
+    bool m_block_filter_index{false};
     QString m_data_dir{QStringLiteral("/tmp/bitcoin-default")};
     QString m_custom_data_dir{QStringLiteral("/tmp/bitcoin-custom")};
     bool m_connection_settings_dirty{false};
@@ -4907,6 +4919,7 @@ public:
     bool m_submission_pending{false};
     int m_assumed_blockchain_size{610};
     int m_assumed_chainstate_size{12};
+    int m_assumed_block_filter_index_size{13};
     bool m_existing_profile{false};
     qint64 m_current_prune_target_mib{0};
     int m_current_prune_size_gb{2};
@@ -4932,6 +4945,7 @@ public:
         m_core_settings.setServer(m_server);
         m_core_settings.setPrune(m_prune);
         m_core_settings.setPruneSizeGB(m_prune_size_gb);
+        m_core_settings.setBlockFilterIndex(m_block_filter_index);
         m_core_settings.setStatuses(coreSettingStatuses());
     }
 
@@ -4968,7 +4982,8 @@ public:
     }
     Q_INVOKABLE QString commitPruneSizeGB(const QString& text, const QString& locale_name)
     {
-        const int maximum = m_storage_check_pending ? std::numeric_limits<int>::max() : std::max(0, m_storage_available_gb - m_assumed_chainstate_size);
+        const int reserved_gb = m_assumed_chainstate_size + (blockFilterIndex() ? m_assumed_block_filter_index_size : 0);
+        const int maximum = m_storage_check_pending ? std::numeric_limits<int>::max() : std::max(0, m_storage_available_gb - reserved_gb);
         const auto value = ParseLocalizedInteger(text, locale_name, 1, maximum);
         if (!value || !m_core_settings.canEdit(QStringLiteral("prune"))) return QStringLiteral("Choose a value between 1 GB and %1 GB.").arg(maximum);
         setPruneSizeGB(*value);
@@ -5036,12 +5051,14 @@ public:
         if (m_existing_profile && target_mib == m_current_prune_target_mib) m_keeping_current_storage = true;
     }
     int storageMinimumRequiredGB() const { return m_existing_profile ? 1 : m_assumed_chainstate_size + 2; }
-    int fullStorageRequiredGB() const { return m_assumed_blockchain_size + m_assumed_chainstate_size; }
+    int fullStorageRequiredGB() const { return m_assumed_blockchain_size + m_assumed_chainstate_size + (blockFilterIndex() ? m_assumed_block_filter_index_size : 0); }
     bool prune() const { return m_core_settings.prune(); }
     void setPrune(bool value) { m_core_settings.setPrune(value); }
     int pruneSizeGB() const { return m_core_settings.pruneSizeGB(); }
     void setPruneSizeGB(int value) { m_core_settings.setPruneSizeGB(value); }
-    int prunedStorageRequiredGB() const { return pruneSizeGB() + m_assumed_chainstate_size; }
+    bool blockFilterIndex() const { return m_core_settings.blockFilterIndex(); }
+    void setBlockFilterIndex(bool value) { m_core_settings.setBlockFilterIndex(value); }
+    int prunedStorageRequiredGB() const { return pruneSizeGB() + m_assumed_chainstate_size + (blockFilterIndex() ? m_assumed_block_filter_index_size : 0); }
     int selectedStorageRequiredGB() const { return m_existing_profile ? storageMinimumRequiredGB() : (prune() ? prunedStorageRequiredGB() : fullStorageRequiredGB()); }
     bool storageEnoughForSelected() const { return m_storage_available_gb >= selectedStorageRequiredGB(); }
     bool storageEnoughForFull() const { return m_existing_profile ? storageEnoughForSelected() : m_storage_available_gb >= fullStorageRequiredGB(); }
@@ -5110,6 +5127,7 @@ public:
             QStringLiteral("natpmp"),
             QStringLiteral("server"),
             QStringLiteral("prune"),
+            QStringLiteral("blockfilterindex"),
             QStringLiteral("dbcache"),
             QStringLiteral("par"),
             QStringLiteral("maxmempool"),
@@ -5230,6 +5248,11 @@ public:
             Q_EMIT pruneSizeGBChanged();
             Q_EMIT storageStatusChanged();
         }
+        if (m_block_filter_index != m_core_settings.blockFilterIndex()) {
+            m_block_filter_index = m_core_settings.blockFilterIndex();
+            Q_EMIT blockFilterIndexChanged();
+            Q_EMIT storageStatusChanged();
+        }
     }
 
 Q_SIGNALS:
@@ -5248,6 +5271,7 @@ Q_SIGNALS:
     void maxMempoolSizeMBChanged(int value);
     void pruneChanged();
     void pruneSizeGBChanged();
+    void blockFilterIndexChanged();
     void dataDirChanged();
     void customDataDirStringChanged();
     void displayUnitChanged(int unit);
@@ -7354,12 +7378,29 @@ private:
 class MockQuitHandler : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(int moveToBackgroundCalls MEMBER m_move_to_background_calls NOTIFY moveToBackgroundCallsChanged)
 
 public:
     Q_INVOKABLE void requestQuitForTest() { Q_EMIT quitRequested(); }
+    Q_INVOKABLE bool moveToBackground()
+    {
+        ++m_move_to_background_calls;
+        Q_EMIT moveToBackgroundCallsChanged();
+        return true;
+    }
+    Q_INVOKABLE void reset()
+    {
+        if (m_move_to_background_calls == 0) return;
+        m_move_to_background_calls = 0;
+        Q_EMIT moveToBackgroundCallsChanged();
+    }
 
 Q_SIGNALS:
     void quitRequested();
+    void moveToBackgroundCallsChanged();
+
+private:
+    int m_move_to_background_calls{0};
 };
 
 //! The production queue, filled from QML because tests have no command line.

@@ -9,6 +9,8 @@
 
 #include <QObject>
 
+class QmlQuitHandler;
+
 class AndroidNotifier : public QObject
 {
     Q_OBJECT
@@ -16,11 +18,14 @@ class AndroidNotifier : public QObject
 public:
     explicit AndroidNotifier(const NodeModel& node_model, QObject* parent = nullptr);
 
+    static void RegisterQuitHandler(QmlQuitHandler* handler);
+
 public Q_SLOTS:
     void onBlockTipHeightChanged();
     void onNumPeersChanged();
     void onVerificationProgressChanged();
     void onPausedChanged();
+    void onShutdownStarted();
 
 private:
     const NodeModel& m_node_model;

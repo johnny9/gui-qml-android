@@ -30,6 +30,7 @@ QVariant CoreSettingEntryModel::value() const
     if (m_key == QStringLiteral("natpmp")) return values.natpmp;
     if (m_key == QStringLiteral("server")) return values.server;
     if (m_key == QStringLiteral("prune")) return values.prune_size_gb;
+    if (m_key == QStringLiteral("blockfilterindex")) return values.block_filter_index;
     if (m_key == QStringLiteral("proxy")) return values.proxy_address;
     if (m_key == QStringLiteral("onion")) return values.tor_address;
     return {};
@@ -45,6 +46,8 @@ void CoreSettingEntryModel::setValue(const QVariant& value)
         m_model.changeServer(value.toBool());
     } else if (m_key == QStringLiteral("prune")) {
         m_model.changePruneSizeGB(value.toInt());
+    } else if (m_key == QStringLiteral("blockfilterindex")) {
+        m_model.changeBlockFilterIndex(value.toBool());
     } else if (m_key == QStringLiteral("proxy")) {
         m_model.changeProxyLocation(value.toString());
     } else if (m_key == QStringLiteral("onion")) {
@@ -59,6 +62,7 @@ bool CoreSettingEntryModel::enabled() const
     if (m_key == QStringLiteral("natpmp")) return values.natpmp;
     if (m_key == QStringLiteral("server")) return values.server;
     if (m_key == QStringLiteral("prune")) return values.prune;
+    if (m_key == QStringLiteral("blockfilterindex")) return values.block_filter_index;
     if (m_key == QStringLiteral("proxy")) return values.proxy_enabled;
     if (m_key == QStringLiteral("onion")) return values.tor_enabled;
     return false;
@@ -74,6 +78,8 @@ void CoreSettingEntryModel::setEnabled(bool enabled)
         m_model.changeServer(enabled);
     } else if (m_key == QStringLiteral("prune")) {
         m_model.changePrune(enabled);
+    } else if (m_key == QStringLiteral("blockfilterindex")) {
+        m_model.changeBlockFilterIndex(enabled);
     } else if (m_key == QStringLiteral("proxy")) {
         m_model.changeProxyEnabled(enabled);
     } else if (m_key == QStringLiteral("onion")) {
@@ -248,6 +254,20 @@ QmlCoreSettings::Change CoreSettingsModel::changePruneRecommendation(bool prune,
     });
 }
 
+QmlCoreSettings::Change CoreSettingsModel::changeBlockFilterIndex(bool enabled)
+{
+    return mutate(ChangeOrigin::User, [enabled](QmlCoreSettings::Session& session) {
+        return session.changeBlockFilterIndex(enabled);
+    });
+}
+
+QmlCoreSettings::Change CoreSettingsModel::changeBlockFilterIndexRecommendation(bool enabled, bool mark_touched)
+{
+    return mutate(ChangeOrigin::Recommendation, [enabled, mark_touched](QmlCoreSettings::Session& session) {
+        return session.changeBlockFilterIndexRecommendation(enabled, mark_touched);
+    });
+}
+
 QmlCoreSettings::Change CoreSettingsModel::applyPreviewValuesPreservingTouched(const QmlCoreSettings::Values& values, const QVariantMap& statuses)
 {
     return mutate(ChangeOrigin::Preview, [&values, &statuses](QmlCoreSettings::Session& session) {
@@ -294,6 +314,9 @@ void CoreSettingsModel::notifyChange(const QmlCoreSettings::Change& change)
     }
     if (QmlCoreSettings::PruneSizeGBChanged(change)) {
         Q_EMIT ensureEntry(QStringLiteral("prune"))->valueChanged();
+    }
+    if (QmlCoreSettings::BlockFilterIndexChanged(change)) {
+        notify_bool_entry(QStringLiteral("blockfilterindex"));
     }
 
     if (QmlCoreSettings::ProxyEnabledChanged(change)) {

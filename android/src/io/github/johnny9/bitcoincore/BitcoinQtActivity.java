@@ -23,15 +23,26 @@ import android.view.WindowInsetsController;
 import org.qtproject.qt.android.bindings.QtActivity;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 
 public class BitcoinQtActivity extends QtActivity
 {
     private static final String TAG = "BitcoinQtActivity";
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
+    private static WeakReference<BitcoinQtActivity> sInstance;
+
+    public static void moveToBackground()
+    {
+        final BitcoinQtActivity activity = sInstance != null ? sInstance.get() : null;
+        if (activity != null) {
+            activity.runOnUiThread(() -> activity.moveTaskToBack(true));
+        }
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState)
     {
+        sInstance = new WeakReference<>(this);
         final File filesDir = getFilesDir();
         try {
             Os.setenv("HOME", filesDir.getAbsolutePath(), true);
@@ -122,6 +133,9 @@ public class BitcoinQtActivity extends QtActivity
     @Override
     protected void onDestroy()
     {
+        if (sInstance != null && sInstance.get() == this) {
+            sInstance.clear();
+        }
         if (isFinishing() && !isChangingConfigurations()) {
             stopService(new Intent(this, BitcoinQtService.class));
         }

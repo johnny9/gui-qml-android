@@ -362,7 +362,16 @@ ApplicationWindow {
         focus: true
         Keys.onReleased: (event) => {
             if (event.key == Qt.Key_Back) {
+                if (appWindow.shutdownInProgress) {
+                    event.accepted = true
+                    return
+                }
                 if (appWindow.activePhoneShell && appWindow.activePhoneShell.handleBack()) {
+                    event.accepted = true
+                    return
+                }
+                if (!appWindow.appModeDesktopForUi) {
+                    ApplicationModels.quitHandler.moveToBackground()
                     event.accepted = true
                     return
                 }
@@ -566,6 +575,7 @@ ApplicationWindow {
             objectName: "phoneShellPage"
             walletEnabled: appWindow.walletAvailableForUi
             onAddWallet: appWindow.openWalletCreation()
+            onExitRequested: appWindow.requestQuit()
         }
     }
 

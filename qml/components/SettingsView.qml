@@ -18,11 +18,13 @@ Page {
 
     signal doneClicked()
     signal selectWalletRequested()
+    signal exitRequested()
     // The hosted wallet settings stack belongs to the shell, so it resets
     // that stack when the wallet section is re-selected.
     signal walletSettingsResetRequested()
 
     property bool showDoneButton: true
+    property bool showExitButton: false
     // The active wallet's settings stack is shown in walletSettingsHost when
     // the shell provides one; otherwise the wallet section shows the
     // settings of `wallet`, or its empty state.
@@ -266,6 +268,19 @@ Page {
                         }
                         root.showSectionPage(sectionId)
                     }
+                }
+
+                NeutralButton {
+                    objectName: "settingsExitButton"
+                    visible: root.showExitButton
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.m
+                    Layout.bottomMargin: Theme.space.s
+                    buttonSize: NeutralButton.Large
+                    surfaceLevel: 1
+                    textColor: enabled ? Theme.color.dangerText : Theme.color.disabledContent
+                    text: qsTr("Shut down Bitcoin Core")
+                    onClicked: root.exitRequested()
                 }
 
                 NavButton {

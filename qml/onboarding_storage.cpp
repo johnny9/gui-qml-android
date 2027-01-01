@@ -31,8 +31,9 @@ namespace QmlOnboardingStorage {
 Info Evaluate(const State& state)
 {
     Info info;
-    info.full_required_gb = state.assumed_blockchain_size_gb + state.assumed_chainstate_size_gb;
-    info.pruned_required_gb = state.prune_size_gb + state.assumed_chainstate_size_gb;
+    const int filter_index_gb = state.block_filter_index ? state.assumed_block_filter_index_size_gb : 0;
+    info.full_required_gb = state.assumed_blockchain_size_gb + state.assumed_chainstate_size_gb + filter_index_gb;
+    info.pruned_required_gb = state.prune_size_gb + state.assumed_chainstate_size_gb + filter_index_gb;
     info.minimum_required_gb = state.existing_profile
         ? EXISTING_PROFILE_MINIMUM_REQUIRED_GB
         : DEFAULT_PRUNE_TARGET_GB + state.assumed_chainstate_size_gb;

@@ -26,6 +26,7 @@ struct Values {
     bool prune{true};
     int prune_size_gb{2};
     int64_t prune_target_mib{0};
+    bool block_filter_index{false};
     bool listen{true};
     bool natpmp{false};
     bool server{false};
@@ -52,6 +53,7 @@ bool NatpmpChanged(const Change& change);
 bool ServerChanged(const Change& change);
 bool PruneChanged(const Change& change);
 bool PruneSizeGBChanged(const Change& change);
+bool BlockFilterIndexChanged(const Change& change);
 bool ProxyEnabledChanged(const Change& change);
 bool ProxyAddressChanged(const Change& change);
 bool TorEnabledChanged(const Change& change);
@@ -64,6 +66,7 @@ void EmitCoreSettingSignals(Model& model, const Change& change)
     if (StatusesChanged(change)) model.coreSettingStatusesChanged();
     if (PruneChanged(change)) model.pruneChanged(change.after.prune);
     if (PruneSizeGBChanged(change)) model.pruneSizeGBChanged(change.after.prune_size_gb);
+    if (BlockFilterIndexChanged(change)) model.blockFilterIndexChanged(change.after.block_filter_index);
     if (ListenChanged(change)) model.listenChanged(change.after.listen);
     if (NatpmpChanged(change)) model.natpmpChanged(change.after.natpmp);
     if (ServerChanged(change)) model.serverChanged(change.after.server);
@@ -79,6 +82,8 @@ const QStringList& OnboardingCoreSettingNames();
 int PruneMiBToGB(int64_t mib);
 int64_t PruneGBToMiB(int gb);
 common::SettingsValue PruneSetting(bool enabled, int prune_size_gb);
+bool BlockFilterIndexEnabled(const common::SettingsValue& setting);
+common::SettingsValue BlockFilterIndexSetting(bool enabled);
 
 QString DefaultProxyAddress();
 
@@ -149,11 +154,13 @@ public:
     Change changeServer(bool server);
     Change changePrune(bool prune);
     Change changePruneSizeGB(int prune_size_gb);
+    Change changeBlockFilterIndex(bool enabled);
     Change changeProxyEnabled(bool enabled);
     Change changeTorEnabled(bool enabled);
     Change changeProxyLocation(const QString& location);
     Change changeTorLocation(const QString& location);
     Change changePruneRecommendation(bool prune, int prune_size_gb, bool mark_touched);
+    Change changeBlockFilterIndexRecommendation(bool enabled, bool mark_touched);
     Change applyPreviewValuesPreservingTouched(const Values& values, const QVariantMap& statuses);
 
     bool setListen(bool listen);
@@ -161,6 +168,7 @@ public:
     bool setServer(bool server);
     bool setPrune(bool prune);
     bool setPruneSizeGB(int prune_size_gb);
+    bool setBlockFilterIndex(bool enabled);
     bool setProxyEnabled(bool enabled);
     bool setTorEnabled(bool enabled);
     bool commitProxyLocation(const QString& location);

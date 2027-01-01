@@ -161,6 +161,12 @@ DialogPopup {
             root.cancel()
             event.accepted = true
         }
+        Keys.onReleased: function(event) {
+            if (event.key === Qt.Key_Back) {
+                root.cancel()
+                event.accepted = true
+            }
+        }
         Keys.onReturnPressed: function(event) {
             if (!event.isAutoRepeat) root.accept()
             event.accepted = true

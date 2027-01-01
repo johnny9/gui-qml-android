@@ -18,8 +18,10 @@ struct State {
     QString error_text;
     int assumed_blockchain_size_gb{0};
     int assumed_chainstate_size_gb{0};
+    int assumed_block_filter_index_size_gb{0};
     bool prune{false};
     int prune_size_gb{0};
+    bool block_filter_index{false};
     bool existing_profile{false};
 };
 

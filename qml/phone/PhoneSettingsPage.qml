@@ -27,6 +27,7 @@ Page {
 
     signal selectWalletRequested()
     signal walletSettingsResetRequested()
+    signal exitRequested()
 
     function selectSection(sectionId) {
         settingsView.showSectionPage(sectionId)
@@ -39,6 +40,10 @@ Page {
     }
 
     function handleBack() {
+        if (exitConfirmationPopup.visible) {
+            exitConfirmationPopup.cancel()
+            return true
+        }
         if (settingsView.selectedSectionId === "wallet"
                 && root.activeWalletSettingsStack !== null
                 && root.activeWalletSettingsStack.depth > 1) {
@@ -61,7 +66,31 @@ Page {
         id: settingsView
         objectName: "phoneSettingsView"
         showDoneButton: false
+        showExitButton: true
         onSelectWalletRequested: root.selectWalletRequested()
         onWalletSettingsResetRequested: root.walletSettingsResetRequested()
+        onExitRequested: exitConfirmationPopup.open()
+    }
+
+    AlertPopup {
+        id: exitConfirmationPopup
+        objectName: "phoneSettingsExitConfirmationPopup"
+        parent: Overlay.overlay
+        confirmOnReturn: false
+        title: qsTr("Shut down Bitcoin Core?")
+        message: qsTr("Shutting down stops the node and pauses syncing.")
+
+        AlertAction {
+            text: qsTr("Cancel")
+            role: AlertAction.Cancel
+            buttonObjectName: "phoneSettingsExitCancelButton"
+        }
+
+        AlertAction {
+            text: qsTr("Shut down")
+            role: AlertAction.Destructive
+            buttonObjectName: "phoneSettingsExitConfirmButton"
+            onTriggered: root.exitRequested()
+        }
     }
 }

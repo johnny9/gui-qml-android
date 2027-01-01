@@ -2,7 +2,9 @@
 
 Wallet history recovery starts automatically for a loaded descriptor wallet when the node is configured with both pruning and the basic block filter index. There is no separate recovery-enable option. For example, a node started with `-prune=2048 -blockfilterindex=1` uses this flow after its chain and filter index are ready.
 
-The filter index must cover the historical blocks being searched. Enabling a new index after its source blocks have already been pruned still requires obtaining the data needed to build that index. Configure the index before pruning the history you want it to retain.
+During onboarding for a new pruned profile, compact block filters (`blockfilterindex=1`) are enabled by default and budgeted in the storage estimate (~13 GB on mainnet). You can turn them off in onboarding's **Storage settings** dialog if you want minimum storage. Existing profiles keep their current configuration until changed in **Settings → Storage**.
+
+The filter index must cover the historical blocks being searched. Enabling a new index after its source blocks have already been pruned still requires obtaining the data needed to build that index. Configure the index before pruning the history you want it to retain. In **Settings → Storage**, you can toggle compact block filters on or off; the change takes effect after restarting.
 
 ## User interface
 

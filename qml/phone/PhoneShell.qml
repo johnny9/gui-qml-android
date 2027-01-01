@@ -44,6 +44,7 @@ Page {
     readonly property alias navigationController: navigationController
 
     signal addWallet()
+    signal exitRequested()
 
     onWalletEnabledChanged: {
         if (!root.walletEnabled && (root.activeTab === "activity" || root.activeTab === "send" || root.activeTab === "receive")) {
@@ -543,6 +544,7 @@ Page {
                             activeWalletName: root.activeWallet ? root.activeWallet.name : ""
                             activeWalletSettingsStack: root.activeView ? root.activeView.settingsStack : null
                             onSelectWalletRequested: root.openWalletSelection()
+                            onExitRequested: root.exitRequested()
                             onWalletSettingsResetRequested: {
                                 if (root.activeView) root.activeView.settingsStack.resetToRoot()
                             }

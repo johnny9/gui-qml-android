@@ -589,9 +589,11 @@ TestCase {
         compare(win.activePhoneShell.activeTab, "node")
         compare(shutdownSpy.count, 0)
 
-        // At root node tab, Qt.Key_Back requests shutdown.
+        // At root node tab, Qt.Key_Back backgrounds the app instead of shutting down.
+        quitHandler.reset()
         keyRelease(Qt.Key_Back)
-        compare(shutdownSpy.count, 1)
+        compare(shutdownSpy.count, 0)
+        compare(quitHandler.moveToBackgroundCalls, 1)
 
         // Node-only mobile window
         win = createMobileMain(false)
@@ -738,5 +740,32 @@ TestCase {
         } finally {
             recovery.reset()
         }
+    }
+
+    function test_phone_settings_exit_button_confirms_shutdown() {
+        const win = createMobileMain(true)
+        win.activePhoneShell.activeTab = "settings"
+        tryVerify(function() { return findChild(win, "settingsExitButton") !== null })
+        const button = findChild(win, "settingsExitButton")
+        verify(button !== null)
+        verify(button.visible)
+        button.clicked()
+
+        const popup = findChild(win, "phoneSettingsExitConfirmationPopup")
+        tryCompare(popup, "opened", true)
+        const cancelButton = findChild(popup.contentItem, "phoneSettingsExitCancelButton")
+        const confirmButton = findChild(popup.contentItem, "phoneSettingsExitConfirmButton")
+        verify(cancelButton !== null)
+        verify(confirmButton !== null)
+
+        cancelButton.clicked()
+        tryCompare(popup, "visible", false)
+        compare(shutdownSpy.count, 0)
+
+        button.clicked()
+        tryCompare(popup, "opened", true)
+        confirmButton.clicked()
+        tryCompare(popup, "visible", false)
+        compare(shutdownSpy.count, 1)
     }
 }

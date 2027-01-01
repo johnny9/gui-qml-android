@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <qml/androidnotifier.h>
+#include <qml/quithandler.h>
 
 #include <jni.h>
 
@@ -11,6 +12,7 @@
 extern "C" {
 JNIEXPORT jboolean JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_register(JNIEnv* env, jobject obj);
 JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_unregister(JNIEnv* env, jobject obj);
+JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_requestShutdown(JNIEnv* env, jobject obj);
 }
 
 namespace {
@@ -18,6 +20,7 @@ namespace {
 std::mutex g_jni_mutex;
 JavaVM* g_vm{nullptr};
 jobject g_obj{nullptr};
+QmlQuitHandler* g_quit_handler{nullptr};
 
 class ScopedJNIEnv
 {
@@ -129,6 +132,20 @@ JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_unreg
     g_vm = nullptr;
 }
 
+JNIEXPORT void JNICALL Java_io_github_johnny9_bitcoincore_BitcoinQtService_requestShutdown(JNIEnv* /*env*/, jobject /*obj*/)
+{
+    std::lock_guard<std::mutex> lock(g_jni_mutex);
+    if (g_quit_handler != nullptr) {
+        g_quit_handler->requestQuitFromPlatform();
+    }
+}
+
+void AndroidNotifier::RegisterQuitHandler(QmlQuitHandler* handler)
+{
+    std::lock_guard<std::mutex> lock(g_jni_mutex);
+    g_quit_handler = handler;
+}
+
 AndroidNotifier::AndroidNotifier(const NodeModel& node_model, QObject* parent)
     : QObject(parent),
       m_node_model(node_model)
@@ -161,4 +178,9 @@ void AndroidNotifier::onVerificationProgressChanged()
 void AndroidNotifier::onPausedChanged()
 {
     CallServiceVoidMethod("updatePaused", "(Z)V", static_cast<jboolean>(m_node_model.pause() ? JNI_TRUE : JNI_FALSE));
+}
+
+void AndroidNotifier::onShutdownStarted()
+{
+    CallServiceVoidMethod("updateShuttingDown", "()V");
 }
