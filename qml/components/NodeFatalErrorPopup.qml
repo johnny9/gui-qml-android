@@ -206,6 +206,14 @@ AlertPopup {
                     onClicked: root.copyDebugLog()
                 }
 
+                NeutralButton {
+                    objectName: "nodeFatalDebugLogShareButton"
+                    Layout.fillWidth: true
+                    visible: Qt.platform.os === "android" && !!ApplicationModels.debugLogModel && ApplicationModels.debugLogModel.fileLoggingEnabled
+                    text: qsTr("Share")
+                    onClicked: ApplicationModels.debugLogModel.openLogFile()
+                }
+
                 PrimaryButton {
                     objectName: "nodeFatalDebugLogCloseButton"
                     Layout.fillWidth: true

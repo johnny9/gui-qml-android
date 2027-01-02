@@ -23,6 +23,7 @@ private Q_SLOTS:
     void openLocalPathEncodesAndForwardsLocalFile();
     void openLocalPathRejectsEmptyPathAndPropagatesFailure();
     void openLocalPathIsNotInvokableFromQml();
+    void shareLocalFileFallsBackOnDesktopAndIsNotInvokable();
 };
 
 void UrlOpenerTests::openUrlAllowsHttpAndHttps_data()
@@ -134,6 +135,26 @@ void UrlOpenerTests::openLocalPathIsNotInvokableFromQml()
 {
     QVERIFY(UrlOpener::staticMetaObject.indexOfMethod("openUrl(QString)") >= 0);
     QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("openLocalPath(QString)"), -1);
+}
+
+void UrlOpenerTests::shareLocalFileFallsBackOnDesktopAndIsNotInvokable()
+{
+    QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("shareLocalFile(QString,QString,QString)"), -1);
+    QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("shareLocalFile(QString)"), -1);
+
+    FakeUrlOpener opener;
+    QVERIFY(!opener.shareLocalFile(QString()));
+    QVERIFY(opener.openedUrls().isEmpty());
+
+    const QString path = QStringLiteral("/home/alice/debug.log");
+    QVERIFY(opener.shareLocalFile(path, QStringLiteral("text/plain"), QStringLiteral("Share debug.log")));
+    QCOMPARE(opener.openedUrls().size(), 1);
+    QVERIFY(opener.lastOpenedUrl().isLocalFile());
+    QCOMPARE(opener.lastOpenedUrl().toLocalFile(), path);
+
+    opener.setOpenResult(false);
+    QVERIFY(!opener.shareLocalFile(path));
+    QCOMPARE(opener.openedUrls().size(), 2);
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

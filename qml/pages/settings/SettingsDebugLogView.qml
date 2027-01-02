@@ -182,7 +182,7 @@ SettingsPage {
                     // Nothing to hand to another application while the log cannot
                     // be read.
                     enabled: ApplicationModels.debugLogModel.logAvailable
-                    text: qsTr("Open debug.log")
+                    text: Qt.platform.os === "android" ? qsTr("Share debug.log") : qsTr("Open debug.log")
                     iconSource: "image://images/export"
                     onTriggered: ApplicationModels.debugLogModel.openLogFile()
                 }

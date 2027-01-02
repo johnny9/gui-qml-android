@@ -204,10 +204,15 @@ bool DebugLogModel::openLogFile()
     // because the method is invokable from QML at any time. With file logging
     // off, a file at the path is stale and must not be handed out either.
     if (!m_log_to_file || !fs::exists(m_log_path)) return false;
-    const bool ok = m_url_opener.openLocalPath(path_str);
+    const bool ok = m_url_opener.shareLocalFile(
+        path_str, QStringLiteral("text/plain"), tr("Share debug.log"));
     if (!ok) {
+#ifdef __ANDROID__
+        m_external_open_error = tr("Could not share debug log file.");
+#else
         m_external_open_error = tr("Could not open debug log file. "
                                    "No application is associated with this file type.");
+#endif
         Q_EMIT openErrorChanged();
         return false;
     }

@@ -5,11 +5,14 @@
 package io.github.johnny9.bitcoincore;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
@@ -19,6 +22,8 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+
+import androidx.core.content.FileProvider;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
@@ -36,6 +41,46 @@ public class BitcoinQtActivity extends QtActivity
         final BitcoinQtActivity activity = sInstance != null ? sInstance.get() : null;
         if (activity != null) {
             activity.runOnUiThread(() -> activity.moveTaskToBack(true));
+        }
+    }
+
+    public static boolean shareFile(final String filePath, final String mimeType, final String chooserTitle)
+    {
+        final BitcoinQtActivity activity = sInstance != null ? sInstance.get() : null;
+        if (activity == null || filePath == null || filePath.isEmpty()) {
+            return false;
+        }
+        try {
+            final File file = new File(filePath).getCanonicalFile();
+            if (!file.isFile() || !file.canRead()) {
+                Log.w(TAG, "Cannot share unreadable file: " + filePath);
+                return false;
+            }
+            final Uri contentUri = FileProvider.getUriForFile(
+                    activity, activity.getPackageName() + ".qtprovider", file);
+            final String resolvedMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "text/plain";
+            final String resolvedTitle = (chooserTitle != null && !chooserTitle.isEmpty()) ? chooserTitle : file.getName();
+
+            final Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType(resolvedMime);
+            sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+            sendIntent.putExtra(Intent.EXTRA_SUBJECT, file.getName());
+            sendIntent.setClipData(ClipData.newRawUri(file.getName(), contentUri));
+            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            final Intent chooser = Intent.createChooser(sendIntent, resolvedTitle);
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.runOnUiThread(() -> {
+                try {
+                    activity.startActivity(chooser);
+                } catch (ActivityNotFoundException e) {
+                    Log.e(TAG, "No activity available to share file: " + file.getName(), e);
+                }
+            });
+            return true;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to share file: " + filePath, e);
+            return false;
         }
     }
 

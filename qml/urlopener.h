@@ -10,6 +10,10 @@
 #include <QString>
 #include <QUrl>
 
+#ifdef __ANDROID__
+#include <QJniObject>
+#endif
+
 //! Hands an external URL or local path to the operating system's default handler.
 //!
 //! This is the single point where the app leaves for an external application:
@@ -57,10 +61,38 @@ public:
         return openExternal(QUrl::fromLocalFile(path));
     }
 
+    //! Shares a local file via the platform share sheet on Android, or falls
+    //! back to openLocalPath() on desktop. Intentionally not Q_INVOKABLE.
+    bool shareLocalFile(const QString& path,
+                        const QString& mime_type = QStringLiteral("text/plain"),
+                        const QString& title = {}) const
+    {
+        if (path.isEmpty()) return false;
+        return shareExternal(path, mime_type, title);
+    }
+
 protected:
     virtual bool openExternal(const QUrl& url) const
     {
         return QDesktopServices::openUrl(url);
+    }
+
+    virtual bool shareExternal(const QString& path, const QString& mime_type, const QString& title) const
+    {
+#ifdef __ANDROID__
+        const jboolean ok = QJniObject::callStaticMethod<jboolean>(
+            "io/github/johnny9/bitcoincore/BitcoinQtActivity",
+            "shareFile",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+            QJniObject::fromString(path).object<jstring>(),
+            QJniObject::fromString(mime_type).object<jstring>(),
+            QJniObject::fromString(title).object<jstring>());
+        return ok != JNI_FALSE;
+#else
+        Q_UNUSED(mime_type);
+        Q_UNUSED(title);
+        return openLocalPath(path);
+#endif
     }
 };
 
