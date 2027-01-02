@@ -26,7 +26,6 @@ Page {
         && ApplicationModels.walletManager !== null
         && ApplicationModels.walletManager.isWalletLoaded
         ? ApplicationModels.walletManager.selectedWallet : null
-    readonly property WalletHistoryRecoveryController compactFilterRecovery: root.activeWallet ? root.activeWallet.compactFilterRecovery : null
     readonly property WalletView activeView: {
         walletViews.count
         return root.viewForWallet(root.activeWallet)
@@ -283,14 +282,14 @@ Page {
         if (snapshotStatusBanner.handleBack()) {
             return true
         }
-        if (walletHistoryRecoveryBanner.handleBack()) {
-            return true
-        }
         if (root.activeTab === "node" && phoneNodePage.handleBack()) {
             return true
         }
         if (root.activeTab === "settings" && settingsLoader.item
                 && (settingsLoader.item as PhoneSettingsPage).handleBack()) {
+            return true
+        }
+        if (root.activeTab === "activity" && root.activeView && root.activeView.activityPage.handleBack()) {
             return true
         }
         if (root.activeTab === "activity" && root.activeView && root.activeView.activityPage.depth > 1) {
@@ -412,17 +411,6 @@ Page {
                 Layout.fillWidth: true
                 horizontalInset: Theme.space.pageCompact
                 verticalInset: Theme.space.s
-            }
-
-            WalletHistoryRecovery {
-                id: walletHistoryRecoveryBanner
-                Layout.fillWidth: true
-                recovery: root.compactFilterRecovery
-                visible: root.walletEnabled
-                    && ApplicationModels.walletManager !== null
-                    && ApplicationModels.walletManager.isWalletLoaded
-                    && root.compactFilterRecovery !== null
-                    && root.compactFilterRecovery.visible
             }
         }
 

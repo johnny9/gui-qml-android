@@ -32,7 +32,7 @@ Popup {
 
     width: fitsParent ? Math.min(parent.width, 480) : 390
     height: Math.min(implicitHeight, maxSheetHeight)
-    implicitHeight: Math.max(260, sheetLayout.implicitHeight + Theme.space.l)
+    implicitHeight: Math.max(260, sheetLayout.implicitHeight)
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? parent.height - height + root.sheetOffset + root.dragOffset : root.sheetOffset + root.dragOffset
 
@@ -174,7 +174,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.space.l
-                    Layout.rightMargin: Theme.space.ml
+                    Layout.rightMargin: Theme.space.l
                     Layout.bottomMargin: Theme.space.m
                     spacing: Theme.space.m
 
@@ -205,8 +205,12 @@ Popup {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 0
             implicitHeight: walletList.count > 0
-                ? Math.min(Math.max(walletList.contentHeight, 68), root.maxSheetHeight - 170)
+                ? Math.min(
+                    Math.max(walletList.contentHeight + walletList.topMargin + walletList.bottomMargin,
+                             68 + walletList.topMargin + walletList.bottomMargin),
+                    Math.max(68 + walletList.topMargin + walletList.bottomMargin, root.maxSheetHeight - 150))
                 : emptyStateColumn.implicitHeight + Theme.space.xxl * 2
 
             ListView {
@@ -218,8 +222,8 @@ Popup {
                 spacing: Theme.space.xs
                 topMargin: Theme.space.m
                 bottomMargin: Theme.space.m
-                leftMargin: Theme.space.ml
-                rightMargin: Theme.space.ml
+                leftMargin: Theme.space.l
+                rightMargin: Theme.space.l
                 model: ApplicationModels.walletListModel
 
                 ScrollBar.vertical: ScrollBar {
@@ -233,8 +237,8 @@ Popup {
                     objectName: "phoneWalletSheetSection_" + section
                     width: walletList.width - walletList.leftMargin - walletList.rightMargin
                     height: 32
-                    leftPadding: Theme.space.s
-                    rightPadding: Theme.space.s
+                    leftPadding: 0
+                    rightPadding: 0
                     text: section === "open" ? qsTr("Open wallets") : qsTr("Closed wallets")
                     horizontalAlignment: Text.AlignLeft
                     textStyle: Theme.text.captionStrong
@@ -479,6 +483,7 @@ Popup {
             Layout.leftMargin: Theme.space.l
             Layout.rightMargin: Theme.space.l
             Layout.topMargin: Theme.space.l
+            Layout.bottomMargin: Theme.space.l
             Layout.preferredHeight: 48
             iconSource: "image://images/plus-filled"
             text: qsTr("Create or import wallet")

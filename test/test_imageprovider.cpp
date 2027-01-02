@@ -7,7 +7,9 @@
 #include <qml/imageprovider.h>
 #include <qml/networkstyle.h>
 
+#include <array>
 #include <memory>
+#include <utility>
 
 class ImageProviderTests : public QObject
 {
@@ -19,6 +21,7 @@ private Q_SLOTS:
     void requestPixmap_requiresValidRequestedSize();
     void requestPixmap_appId_setsRequestedOutputSize();
     void requestPixmap_iconResource_setsRequestedOutputSize();
+    void requestPixmap_returnsPhysicalSizeAtUnitDevicePixelRatio();
     void requestPixmap_unknownId_returnsNullPixmap();
     void requestPixmap_colorQuery_drawsIconInThatColor();
     void requestPixmap_badColorQuery_returnsNullPixmap();
@@ -75,6 +78,30 @@ void ImageProviderTests::requestPixmap_iconResource_setsRequestedOutputSize()
     const QPixmap pixmap = provider.requestPixmap(QStringLiteral("search"), &size, requested_size);
     Q_UNUSED(pixmap);
     QCOMPARE(size, requested_size);
+}
+
+void ImageProviderTests::requestPixmap_returnsPhysicalSizeAtUnitDevicePixelRatio()
+{
+    const std::unique_ptr<const NetworkStyle> style{NetworkStyle::instantiate(ChainType::MAIN)};
+    QVERIFY(style != nullptr);
+    ImageProvider provider(style.get());
+
+    // Simulate HiDPI physical pixel requests (e.g. 24x24 @ 3x = 72x72, and
+    // 36x36 @ 3x = 108x108 for the 60x60 wallet PNG). The returned pixmap must
+    // match requested_size in physical pixels with devicePixelRatio == 1.0 so
+    // Qt Quick does not double-scale icons on high-DPI displays.
+    for (const auto& [id, requested_size] : std::array<std::pair<QString, QSize>, 3>{{
+             {QStringLiteral("plus-filled"), QSize{72, 72}},
+             {QStringLiteral("wallet"), QSize{108, 108}},
+             {QStringLiteral("app"), QSize{72, 72}},
+         }}) {
+        QSize size;
+        const QPixmap pixmap = provider.requestPixmap(id, &size, requested_size);
+        QVERIFY2(!pixmap.isNull(), qPrintable(id));
+        QCOMPARE(size, requested_size);
+        QCOMPARE(pixmap.size(), requested_size);
+        QCOMPARE(pixmap.devicePixelRatio(), 1.0);
+    }
 }
 
 void ImageProviderTests::requestPixmap_unknownId_returnsNullPixmap()

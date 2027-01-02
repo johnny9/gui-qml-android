@@ -75,6 +75,11 @@ def connect_archive(harness):
                "archival peer connection")
 
 
+def open_activity_tab(gui):
+    gui.click("activityTabButton")
+    gui.wait_for_page("activityPage", timeout_ms=15000)
+
+
 def create_blank_wallet(harness, private_keys=False):
     rpc_call(harness.gui_rpc_port, "createwallet", {
         "wallet_name": WALLET,
@@ -84,6 +89,7 @@ def create_blank_wallet(harness, private_keys=False):
     })
     harness.driver.wait_for_property("walletBadge", "text", WALLET, timeout_ms=20000)
     harness.driver.wait_for_property("walletBadge", "loading", False, timeout_ms=20000)
+    open_activity_tab(harness.driver)
     harness.driver.settle()
 
 
@@ -254,6 +260,7 @@ def case_encrypted_wallet(harness):
     gui = harness.driver
     gui.wait_for_property("walletBadge", "text", WALLET, timeout_ms=20000)
     gui.wait_for_property("walletBadge", "loading", False, timeout_ms=20000)
+    open_activity_tab(gui)
     wait_for_state(gui, "waiting-wallet")
     gui.wait_for_property("recoveryUnlockButton", "visible", True)
     gui.wait_for_property("recoveryUnlockButton", "enabled", True)
@@ -301,7 +308,7 @@ def case_unload_waiting(harness):
     wait_for_state(harness.driver, "waiting-wallet")
     rpc_call(harness.gui_rpc_port, "unloadwallet", [WALLET])
     wait_until(lambda: not rpc_call(harness.gui_rpc_port, "listwallets"), "wallet unload")
-    harness.driver.wait_for_property("walletHistoryRecoveryBanner", "visible", False)
+    harness.driver.wait_for_property("walletBadgeRecoveryText", "visible", False)
     assert rpc_call(harness.gui_rpc_port, "getblockcount") == 1
     harness.driver.request_quit()
     _, stderr = harness.gui_process.communicate(timeout=20)

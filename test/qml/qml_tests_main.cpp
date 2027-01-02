@@ -7745,8 +7745,13 @@ public:
     {
         // The app provider takes "<icon>?color=<rrggbb>"; the color doesn't matter here.
         const QString name = id.section(QLatin1Char('?'), 0, 0);
-        const QPixmap pixmap = QIcon(QStringLiteral(":/icons/") +
-            (name == QStringLiteral("app") ? QStringLiteral("bitcoin") : name)).pixmap(requested_size);
+        QPixmap pixmap = QIcon(QStringLiteral(":/icons/") +
+            (name == QStringLiteral("app") ? QStringLiteral("bitcoin") : name)).pixmap(requested_size, 1.0);
+        if (!pixmap.isNull()
+            && pixmap.width() < requested_size.width()
+            && pixmap.height() < requested_size.height()) {
+            pixmap = pixmap.scaled(requested_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        }
         if (size) *size = pixmap.size();
         return pixmap;
     }

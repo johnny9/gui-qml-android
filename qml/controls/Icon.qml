@@ -16,6 +16,8 @@ Button {
     property bool mirrorInRightToLeft: Utils.isDirectionalIcon(root.source)
     focusPolicy: Qt.NoFocus
     padding: 0
+    horizontalPadding: 0
+    verticalPadding: 0
     icon.source: root.source
     icon.color: root.color
     icon.height: root.size

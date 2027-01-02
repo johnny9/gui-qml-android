@@ -14,10 +14,16 @@ Page {
     id: root
     objectName: "activityPage"
     property var wallet: null
+    readonly property var compactFilterRecovery: root.wallet && root.wallet.compactFilterRecovery
+        ? root.wallet.compactFilterRecovery : null
     property bool exportSucceeded: true
     property bool ready: false
     property real bottomFeedbackInset: 0
     readonly property bool activitySourceEmpty: !wallet || wallet.transactionActivityModel.count === 0
+
+    function handleBack() {
+        return compactFilterRecoveryBanner.handleBack()
+    }
     readonly property bool typeFilterActive: activityFilterProxy.typeFilters.length > 0
     readonly property bool dateFilterActive: activityFilterProxy.dateFilter !== ActivityFilterProxyModel.DateAll
     readonly property bool amountFilterActive: activityFilterProxy.minAmount >= 0 || activityFilterProxy.maxAmount >= 0
@@ -251,6 +257,16 @@ Page {
             Layout.bottomMargin: 20
             titleObjectName: "activityHistoryRecoveryTitle"
             messageObjectName: "activityHistoryRecoveryMessage"
+        }
+
+        WalletHistoryRecovery {
+            id: compactFilterRecoveryBanner
+            Layout.fillWidth: true
+            Layout.leftMargin: root.activitySideInset
+            Layout.rightMargin: root.activitySideInset
+            Layout.bottomMargin: 20
+            recovery: root.compactFilterRecovery
+            visible: root.compactFilterRecovery !== null && root.compactFilterRecovery.visible
         }
 
         RowLayout {

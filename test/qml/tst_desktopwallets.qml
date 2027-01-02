@@ -358,10 +358,11 @@ TestCase {
 
     function test_wallet_badge_hides_balance_and_blocks_send_while_history_incomplete() {
         const page = createDesktopWallets()
+        page.openActivity()
         const badge = findChild(page, "walletBadge")
         const balanceText = findChild(badge, "walletBadgeBalanceText")
         const recoveryText = findChild(badge, "walletBadgeRecoveryText")
-        const banner = findChild(page, "walletHistoryRecoveryBanner")
+        const banner = findChild(page.activeView, "walletHistoryRecoveryBanner")
         verify(badge !== null)
         verify(balanceText !== null)
         verify(recoveryText !== null)

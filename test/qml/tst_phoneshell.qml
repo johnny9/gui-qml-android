@@ -449,6 +449,64 @@ TestCase {
         tryCompare(sheet, "visible", false)
     }
 
+    function test_wallet_sheet_layout_alignment_and_add_button_icon() {
+        walletManager.setOpenWallets([testWalletModel])
+        walletManager.setSelectedWalletObject(testWalletModel)
+        const model = createTemporaryObject(customWalletModelComponent, testCase)
+        verify(model !== null)
+        model.append({
+            name: testWalletModel.name, displayName: testWalletModel.displayName,
+            format: "sqlite", loadState: WalletListModel.Open, errorMessage: "",
+            balance: "1.25000000", balanceSatoshi: 125000000, keySchemeKind: 0,
+            importing: false, walletSection: "open"
+        })
+
+        const sheet = createTemporaryObject(walletSheetComponent, hostWindow.contentItem, {
+            model: model
+        })
+        verify(sheet !== null)
+        sheet.open()
+        tryCompare(sheet, "opened", true)
+
+        const list = findChild(sheet, "phoneWalletSheetList")
+        const title = findChild(sheet, "phoneWalletSheetTitle")
+        const closeBtn = findChild(sheet, "phoneWalletSheetCloseButton")
+        const addBtn = findChild(sheet, "phoneWalletSheetAddButton")
+        const addIcon = findChild(addBtn, "phoneWalletSheetAddButtonIcon")
+        verify(list !== null && title !== null && closeBtn !== null && addBtn !== null && addIcon !== null)
+
+        let row = null
+        tryVerify(function() {
+            row = findChild(list, "phoneWalletSheetItem_" + testWalletModel.name)
+            return row !== null && row.height > 0
+        })
+
+        const sheetContent = sheet.contentItem
+        const titlePos = title.mapToItem(sheetContent, 0, 0)
+        const closePos = closeBtn.mapToItem(sheetContent, 0, 0)
+        const rowPos = row.mapToItem(sheetContent, 0, 0)
+        const addPos = addBtn.mapToItem(sheetContent, 0, 0)
+
+        // Header, wallet card, and footer button share identical horizontal margins.
+        compare(Math.round(titlePos.x), Theme.space.l)
+        compare(Math.round(rowPos.x), Theme.space.l)
+        compare(Math.round(addPos.x), Theme.space.l)
+        compare(Math.round(sheetContent.width - (closePos.x + closeBtn.width)), Theme.space.l)
+        compare(Math.round(sheetContent.width - (rowPos.x + row.width)), Theme.space.l)
+        compare(Math.round(sheetContent.width - (addPos.x + addBtn.width)), Theme.space.l)
+
+        // Footer button keeps balanced bottom padding instead of sitting flush on the bottom edge.
+        compare(Math.round(sheetContent.height - (addPos.y + addBtn.height)), Theme.space.l)
+
+        // Add button icon uses Theme.size.icon.l without extra Button padding or HiDPI bloat.
+        compare(addBtn.iconSize, Theme.size.icon.l)
+        compare(Math.round(addIcon.width), Theme.size.icon.l)
+        compare(Math.round(addIcon.height), Theme.size.icon.l)
+
+        sheet.close()
+        tryCompare(sheet, "visible", false)
+    }
+
     function test_phone_shell_tabs_no_wallet_and_back_navigation() {
         const shell = createTemporaryObject(phoneShellComponent, hostWindow.contentItem, {
             walletEnabled: true
@@ -722,18 +780,27 @@ TestCase {
                 walletEnabled: true
             })
             verify(shell !== null)
-            const banner = findChild(shell, "walletHistoryRecoveryBanner")
+            verify(shell.activeView !== null)
+            const banner = findChild(shell.activeView, "walletHistoryRecoveryBanner")
             verify(banner !== null)
             compare(banner.visible, false)
 
             recovery.setStateForTest(WalletHistoryRecoveryController.Scanning, true, true, true, 0.4, "Searching wallet history: 4 of 10 blocks")
-            tryCompare(banner, "visible", true)
-            compare(banner.recoveryState, "scanning")
-            verify(banner.recoveryIncomplete)
+            // Non-Activity tabs (like Node) stay clean without a global shell banner.
+            compare(shell.activeTab, "node")
+            compare(findChild(shell, "phoneWalletViewsHost").visible, false)
 
             // openSend is blocked while history is incomplete.
             shell.openSend()
             compare(shell.activeTab, "node")
+
+            // Switching to Activity reveals the inline recovery card.
+            shell.openActivity()
+            compare(shell.activeTab, "activity")
+            compare(findChild(shell, "phoneWalletViewsHost").visible, true)
+            tryCompare(banner, "visible", true)
+            compare(banner.recoveryState, "scanning")
+            verify(banner.recoveryIncomplete)
 
             recovery.reset()
             tryCompare(banner, "visible", false)

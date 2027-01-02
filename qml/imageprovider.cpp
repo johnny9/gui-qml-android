@@ -16,6 +16,25 @@
 #include <QSize>
 #include <QString>
 
+namespace {
+
+QPixmap iconPixmap(const QIcon& icon, const QSize& requested_size)
+{
+    // QQuickImageProvider::requestPixmap receives requested_size in physical
+    // pixels (already multiplied by devicePixelRatio by QQuickIconImage).
+    // Request devicePixelRatio = 1.0 so QIcon does not multiply by
+    // qGuiApp->devicePixelRatio() a second time on HiDPI displays.
+    QPixmap pixmap = icon.pixmap(requested_size, 1.0);
+    if (!pixmap.isNull()
+        && pixmap.width() < requested_size.width()
+        && pixmap.height() < requested_size.height()) {
+        pixmap = pixmap.scaled(requested_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return pixmap;
+}
+
+} // namespace
+
 ImageProvider::ImageProvider(const NetworkStyle* network_style)
     : QQuickImageProvider{QQuickImageProvider::Pixmap},
       m_network_style{network_style} {}
@@ -28,7 +47,7 @@ QPixmap ImageProvider::requestPixmap(const QString& id, QSize* size, const QSize
 
     if (id == "app") {
         *size = requested_size;
-        return m_network_style->getAppIcon().pixmap(requested_size);
+        return iconPixmap(m_network_style->getAppIcon(), requested_size);
     }
 
     // "<icon>?color=<rrggbb>" draws a monochrome icon in that color. Icon
@@ -49,7 +68,7 @@ QPixmap ImageProvider::requestPixmap(const QString& id, QSize* size, const QSize
 
     if (QFile::exists(":/icons/" + name)) {
         *size = requested_size;
-        QPixmap pixmap = QIcon(":/icons/" + name).pixmap(requested_size);
+        QPixmap pixmap = iconPixmap(QIcon(":/icons/" + name), requested_size);
         if (color.isValid() && !pixmap.isNull()) {
             QPainter painter{&pixmap};
             painter.setCompositionMode(QPainter::CompositionMode_SourceIn);

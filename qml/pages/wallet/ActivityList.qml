@@ -168,7 +168,15 @@ PageStack {
         currentTxid: stackView.currentDetail ? stackView.currentDetail.txid : ""
     }
 
+    function handleBack() {
+        if (activityListPage.handleBack()) {
+            return true
+        }
+        return false
+    }
+
     initialItem: ActivityListPage {
+        id: activityListPage
         wallet: stackView.wallet
         bottomFeedbackInset: stackView.rebroadcastFeedbackInset
         onTransactionRequested: function(txid) { stackView.openTransaction(txid) }

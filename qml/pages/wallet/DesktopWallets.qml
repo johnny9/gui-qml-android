@@ -22,7 +22,6 @@ Page {
     // The wallet shown in the window. Wallet pages never look this up
     // themselves; each WalletView gets its wallet when it is created.
     readonly property WalletQmlModel activeWallet: ApplicationModels.walletManager.isWalletLoaded ? ApplicationModels.walletManager.selectedWallet : null
-    readonly property WalletHistoryRecoveryController compactFilterRecovery: root.activeWallet ? root.activeWallet.compactFilterRecovery : null
     readonly property WalletView activeView: {
         walletViews.count
         return root.viewForWallet(root.activeWallet)
@@ -432,14 +431,6 @@ Page {
             anchors.bottomMargin: 4
             width: parent.width
         }
-        }
-
-        WalletHistoryRecovery {
-            Layout.fillWidth: true
-            recovery: root.compactFilterRecovery
-            visible: ApplicationModels.walletManager.isWalletLoaded
-                && root.compactFilterRecovery !== null
-                && root.compactFilterRecovery.visible
         }
     }
 

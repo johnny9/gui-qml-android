@@ -222,8 +222,26 @@ TestCase {
         verify(waitForItemPolished(banner))
         const errorText = findChild(banner, "recoveryErrorText")
         const retry = findChild(banner, "recoveryRetryButton")
-        verify(errorText.lineCount > 1)
-        verify(errorText.width > 0)
-        verify(retry.x + retry.width <= banner.width)
+        tryVerify(function() {
+            return errorText.lineCount > 1
+                && errorText.width > 0
+                && retry.mapToItem(banner, 0, 0).x + retry.width <= banner.width
+        })
+    }
+
+    function test_locked_wallet_stacks_unlock_and_cancel_actions_cleanly() {
+        recoveryModel.state = WalletHistoryRecoveryController.WaitingForWallet
+        recoveryModel.active = false
+        recoveryModel.needsUnlock = true
+        recoveryModel.statusText = "Unlock the wallet to recover its history."
+        const banner = createBanner()
+        banner.width = 360
+        verify(waitForItemPolished(banner))
+        const unlock = findChild(banner, "recoveryUnlockButton")
+        const cancel = findChild(banner, "recoveryCancelButton")
+        verify(unlock.visible)
+        verify(cancel.visible)
+        verify(unlock.mapToItem(banner, 0, 0).x + unlock.width <= banner.width)
+        verify(cancel.mapToItem(banner, 0, 0).x + cancel.width <= banner.width)
     }
 }

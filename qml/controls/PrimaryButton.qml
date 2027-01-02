@@ -36,6 +36,7 @@ Button {
     property bool busy: false
     property int backgroundRadius: Theme.radius.s
     property url iconSource: ""
+    property int iconSize: Theme.size.icon.l
     property var textStyle: bold ? Theme.text.buttonStrong : Theme.text.button
 
     contentItem: Item {
@@ -46,7 +47,7 @@ Button {
             id: contentRow
             anchors.centerIn: parent
             width: Math.min(implicitWidth, parent.width)
-            spacing: Theme.space.xs
+            spacing: Theme.space.s
 
             SpinningIndicator {
                 Layout.alignment: Qt.AlignVCenter
@@ -56,11 +57,14 @@ Button {
             }
 
             Icon {
+                objectName: root.objectName.length > 0 ? root.objectName + "Icon" : ""
                 Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: root.iconSize
+                Layout.preferredHeight: root.iconSize
                 visible: !root.busy && root.iconSource.toString() !== ""
                 source: root.iconSource
                 color: root.textColor
-                size: Theme.size.icon.xl
+                size: root.iconSize
             }
 
             CoreText {
