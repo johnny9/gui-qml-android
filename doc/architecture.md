@@ -150,6 +150,23 @@ capabilities without emulators. Future mobile file exports (PSBTs, wallet
 backups, QR images) should reuse `qml::platform::ShareLocalFile` and
 `FileProvider` rather than adding per-feature JNI glue.
 
+### Platform-Specific System Logging
+
+Qt/QML message routing lives in `qml/qtmessagehandler.{h,cpp}` behind the
+CMake-selected sink in `qml/platform/system_log.h`:
+
+| Platform | Backend | Behavior |
+| --- | --- | --- |
+| Desktop | `qml/platform/system_log_desktop.cpp` | No-op (Core logger and startup `stderr` handle output) |
+| Android | `qml/platform/system_log_android.cpp` | Forwards non-benign Qt/QML `Warning`, `Critical`, and `Fatal` messages to `logcat` under tag `BitcoinCoreQml` |
+
+Both `StartupDebugMessageHandler` and `DebugMessageHandler` delegate to
+`qml::logging::RouteQtMessage()`, which preserves non-default log categories and
+source locations and maps Qt severities to matching Bitcoin Core log levels so
+warnings and errors are classified properly by `DebugLogReader`. Bitcoin Core's
+own node and wallet logs remain strictly in `debug.log` and never pass through
+`qml::platform::WriteSystemLog`.
+
 ### Payment URI File Imports
 
 `BitcoinUriFileImport` runs file reads and URI parsing on the shared

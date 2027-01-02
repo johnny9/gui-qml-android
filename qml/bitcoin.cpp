@@ -7,6 +7,7 @@
 #include <qml/bitcoin.h>
 #include <qml/bitcoinqmlapplication.h>
 #include <qml/qmlcachepolicy.h>
+#include <qml/qtmessagehandler.h>
 
 #include <common/args.h>
 #include <common/init.h>
@@ -176,16 +177,6 @@ Q_IMPORT_PLUGIN(QtQuickControls2BasicStyleImplPlugin)
 Q_IMPORT_PLUGIN(QtQuickTemplates2Plugin)
 #endif
 
-// Qt emits "OpenType support missing for ..." warnings when BitcoinCoreSans
-// lacks glyphs for a script and Qt falls back to another font. These are
-// harmless and noisy, so treat them like debug output rather than printing
-// them unconditionally. Defined at global scope (not in the anonymous
-// namespace below) so the classification can be unit tested.
-bool IsBenignQtFontWarning(const QString& msg)
-{
-    return msg.startsWith(QLatin1String("OpenType support missing for"));
-}
-
 namespace {
 Q_LOGGING_CATEGORY(qml_startup_log, "bitcoin.qml.startup", QtWarningMsg)
 
@@ -267,22 +258,16 @@ void RecordStartupWarning(QStringList& startup_warnings, const bilingual_str& me
     }
 }
 
-/* qDebug() message handler --> debug.log */
+/* qDebug() message handler --> debug.log (+ platform system log for warnings+) */
 void DebugMessageHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
-    Q_UNUSED(context);
-    if (type == QtDebugMsg || (type == QtWarningMsg && IsBenignQtFontWarning(msg))) {
-        LogDebug(BCLog::QT, "GUI: %s\n", msg.toStdString());
-    } else {
-        LogInfo("GUI: %s\n", msg.toStdString());
-    }
+    qml::logging::RouteQtMessage(type, context, msg);
 }
 
 void StartupDebugMessageHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
-    if (type == QtDebugMsg) {
-        DebugMessageHandler(type, context, msg);
-    } else {
+    DebugMessageHandler(type, context, msg);
+    if (type != QtDebugMsg && !(type == QtWarningMsg && IsBenignQtFontWarning(msg))) {
         // Preserve startup diagnostics on stderr until the main window is ready.
         const QByteArray formatted = qFormatLogMessage(type, context, msg).toLocal8Bit() + '\n';
         std::fputs(formatted.constData(), stderr);

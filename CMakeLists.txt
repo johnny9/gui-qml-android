@@ -104,10 +104,10 @@ set_target_properties(bitcoin_wallet PROPERTIES AUTOUIC OFF)
 set(CMAKE_AUTOMOC_MOC_OPTIONS "-I${CMAKE_CURRENT_SOURCE_DIR}/qml")
 file(GLOB_RECURSE QML_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.h")
 if(ANDROID)
-  list(FILTER QML_SOURCES EXCLUDE REGEX "qml/platform/file_actions_desktop\\.cpp$")
+  list(FILTER QML_SOURCES EXCLUDE REGEX "qml/platform/.*_desktop\\.cpp$")
 else()
   list(FILTER QML_SOURCES EXCLUDE REGEX "androidnotifier\\.(cpp|h)$")
-  list(FILTER QML_SOURCES EXCLUDE REGEX "qml/platform/file_actions_android\\.cpp$")
+  list(FILTER QML_SOURCES EXCLUDE REGEX "qml/platform/.*_android\\.cpp$")
 endif()
 if(NOT ENABLE_TEST_AUTOMATION)
   list(FILTER QML_SOURCES EXCLUDE REGEX "qml/test/")
@@ -190,6 +190,7 @@ target_link_libraries(bitcoinqml
   PRIVATE
     bitcoin_cli
     bitcoin_wallet
+    $<$<PLATFORM_ID:Android>:log>
     $<$<PLATFORM_ID:Darwin>:-framework\ AppKit>
 )
 
