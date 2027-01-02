@@ -124,6 +124,32 @@ On shutdown (`DebugLogModel::stop()`), the file watcher, debounce timer, and
 `AsyncTask` stop immediately, setting the task's cooperative cancellation flag
 checked between chunks.
 
+### Platform-Specific Actions and Capabilities
+
+Platform-specific external file handoffs live under `qml/platform/` with one
+CMake-selected implementation per OS behind the shared interface in
+`qml/platform/file_actions.h`:
+
+| Platform | Backend | Default capabilities |
+| --- | --- | --- |
+| Desktop (Linux/Windows/macOS default) | `qml/platform/file_actions_desktop.cpp` | `can_open = true`, `can_share = false`, `can_reveal = false` |
+| Android | `qml/platform/file_actions_android.cpp` | `can_open = false`, `can_share = true`, `can_reveal = false` (via `FileProvider` + `Intent.ACTION_SEND`) |
+| Future macOS / iOS | `file_actions_macos.mm` / `file_actions_ios.mm` | Platform-native share sheet / reveal actions |
+
+`UrlOpener` owns the single gateway to these platform actions and keeps all
+local-file methods (`openLocalPath`, `shareLocalFile`, `revealLocalFile`)
+non-invokable from QML. Models expose distinct semantic intents paired with
+capability flags (for example, `DebugLogModel` exposes `canOpenLogFile`,
+`canShareLogFile`, `canRevealLogFile` alongside `openLogFile()`,
+`shareLogFile()`, and `revealLogFile()`), avoiding `#ifdef` OS branching in
+models and `Qt.platform.os` checks in QML.
+
+Because QML binds directly to capability properties, desktop QML tests on Linux
+CI can exercise every platform's menu and button variant by toggling mock
+capabilities without emulators. Future mobile file exports (PSBTs, wallet
+backups, QR images) should reuse `qml::platform::ShareLocalFile` and
+`FileProvider` rather than adding per-feature JNI glue.
+
 ### Payment URI File Imports
 
 `BitcoinUriFileImport` runs file reads and URI parsing on the shared

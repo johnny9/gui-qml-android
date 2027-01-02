@@ -46,6 +46,9 @@ class DebugLogModel : public QAbstractListModel
     Q_PROPERTY(QString openError READ openError   NOTIFY openErrorChanged)
     Q_PROPERTY(bool logAvailable READ logAvailable NOTIFY logAvailableChanged)
     Q_PROPERTY(bool fileLoggingEnabled READ fileLoggingEnabled CONSTANT)
+    Q_PROPERTY(bool canOpenLogFile READ canOpenLogFile CONSTANT)
+    Q_PROPERTY(bool canShareLogFile READ canShareLogFile CONSTANT)
+    Q_PROPERTY(bool canRevealLogFile READ canRevealLogFile CONSTANT)
 
 public:
     enum Role {
@@ -108,10 +111,15 @@ public:
     //! False when the node writes no log file. That is the user's own setting,
     //! not a failure, so the page reports it as information.
     bool fileLoggingEnabled() const { return m_log_to_file; }
+    bool canOpenLogFile() const;
+    bool canShareLogFile() const;
+    bool canRevealLogFile() const;
 
     Q_INVOKABLE void refresh(bool full_load = false);
     Q_INVOKABLE void loadMore();
     Q_INVOKABLE bool openLogFile();
+    Q_INVOKABLE bool shareLogFile();
+    Q_INVOKABLE bool revealLogFile();
     Q_INVOKABLE QString recentLogText(int max_lines = 200) const;
     //! Clear the external-open error. Called when re-entering the page so a
     //! stale openLogFile() failure does not persist across navigation; the

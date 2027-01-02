@@ -178,6 +178,49 @@ TestCase {
         tryCompare(optionsMenu, "opened", false)
     }
 
+    function test_file_action_capabilities_control_menu_buttons() {
+        testDebugLogModel.resetForTest(2, false)
+        const prevOpen = testDebugLogModel.canOpenLogFile
+        const prevShare = testDebugLogModel.canShareLogFile
+        const prevReveal = testDebugLogModel.canRevealLogFile
+        try {
+            const view = createView()
+            const optionsButton = findChild(view, "debugLogOptionsButton")
+            const optionsMenu = findChild(view, "debugLogOptionsMenu")
+            const openButton = findChild(view, "debugLogOpenFileButton")
+            const shareButton = findChild(view, "debugLogShareFileButton")
+            const revealButton = findChild(view, "debugLogRevealFileButton")
+
+            testDebugLogModel.canOpenLogFile = false
+            testDebugLogModel.canShareLogFile = true
+            testDebugLogModel.canRevealLogFile = true
+            wait(0)
+            mouseClick(optionsButton)
+            tryCompare(optionsMenu, "opened", true)
+            compare(openButton.visible, false)
+            compare(shareButton.visible, true)
+            compare(revealButton.visible, true)
+            tryVerify(function() { return shareButton.width > 0 && shareButton.height > 0 })
+            verify(waitForRendering(optionsMenu.contentItem, 1000))
+
+            mouseClick(shareButton)
+            compare(testDebugLogModel.shareLogFileCalls, 1)
+            tryCompare(optionsMenu, "visible", false)
+
+            mouseClick(optionsButton)
+            tryCompare(optionsMenu, "opened", true)
+            tryVerify(function() { return revealButton.width > 0 && revealButton.height > 0 })
+            verify(waitForRendering(optionsMenu.contentItem, 1000))
+            mouseClick(revealButton)
+            compare(testDebugLogModel.revealLogFileCalls, 1)
+            tryCompare(optionsMenu, "visible", false)
+        } finally {
+            testDebugLogModel.canOpenLogFile = prevOpen
+            testDebugLogModel.canShareLogFile = prevShare
+            testDebugLogModel.canRevealLogFile = prevReveal
+        }
+    }
+
     function openLogFileFromMenu(view) {
         const optionsMenu = findChild(view, "debugLogOptionsMenu")
         mouseClick(findChild(view, "debugLogOptionsButton"))

@@ -209,9 +209,11 @@ AlertPopup {
                 NeutralButton {
                     objectName: "nodeFatalDebugLogShareButton"
                     Layout.fillWidth: true
-                    visible: Qt.platform.os === "android" && !!ApplicationModels.debugLogModel && ApplicationModels.debugLogModel.fileLoggingEnabled
+                    visible: !!ApplicationModels.debugLogModel
+                        && ApplicationModels.debugLogModel.fileLoggingEnabled
+                        && ApplicationModels.debugLogModel.canShareLogFile
                     text: qsTr("Share")
-                    onClicked: ApplicationModels.debugLogModel.openLogFile()
+                    onClicked: ApplicationModels.debugLogModel.shareLogFile()
                 }
 
                 PrimaryButton {

@@ -438,6 +438,21 @@ TestCase {
         const logText = findChild(logPopup.contentItem, "nodeFatalDebugLogText")
         verify(logText !== null)
         compare(logText.text, testDebugLogModel.recentLogText(200))
+
+        const prevCanShare = testDebugLogModel.canShareLogFile
+        const prevShareCalls = testDebugLogModel.shareLogFileCalls
+        try {
+            const shareButton = findChild(logPopup.contentItem, "nodeFatalDebugLogShareButton")
+            verify(shareButton !== null)
+            compare(shareButton.visible, false)
+            testDebugLogModel.canShareLogFile = true
+            tryCompare(shareButton, "visible", true)
+            shareButton.clicked()
+            compare(testDebugLogModel.shareLogFileCalls, prevShareCalls + 1)
+        } finally {
+            testDebugLogModel.canShareLogFile = prevCanShare
+        }
+
         findChild(logPopup.contentItem, "nodeFatalDebugLogCloseButton").clicked()
         tryCompare(logPopup, "visible", false)
 

@@ -7105,9 +7105,14 @@ class MockDebugLogModel : public QAbstractListModel
     Q_PROPERTY(QString openError READ openError NOTIFY openErrorChanged)
     Q_PROPERTY(bool logAvailable READ logAvailable NOTIFY logAvailableChanged)
     Q_PROPERTY(bool fileLoggingEnabled READ fileLoggingEnabled NOTIFY fileLoggingEnabledChanged)
+    Q_PROPERTY(bool canOpenLogFile MEMBER m_can_open_log_file NOTIFY fileActionCapabilitiesChanged)
+    Q_PROPERTY(bool canShareLogFile MEMBER m_can_share_log_file NOTIFY fileActionCapabilitiesChanged)
+    Q_PROPERTY(bool canRevealLogFile MEMBER m_can_reveal_log_file NOTIFY fileActionCapabilitiesChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(int loadMoreCalls READ loadMoreCalls NOTIFY loadMoreCallsChanged)
     Q_PROPERTY(int openLogFileCalls READ openLogFileCalls NOTIFY openLogFileCallsChanged)
+    Q_PROPERTY(int shareLogFileCalls MEMBER m_share_log_file_calls NOTIFY shareLogFileCallsChanged)
+    Q_PROPERTY(int revealLogFileCalls MEMBER m_reveal_log_file_calls NOTIFY revealLogFileCallsChanged)
     Q_PROPERTY(QString recentLogTextForTest MEMBER m_recent_log_text NOTIFY recentLogTextChanged)
 
 public:
@@ -7214,6 +7219,28 @@ public:
         }
         return m_open_result;
     }
+    Q_INVOKABLE bool shareLogFile()
+    {
+        ++m_share_log_file_calls;
+        Q_EMIT shareLogFileCallsChanged();
+        const QString next = m_open_result ? QString{} : m_pending_error;
+        if (m_open_error != next) {
+            m_open_error = next;
+            Q_EMIT openErrorChanged();
+        }
+        return m_open_result;
+    }
+    Q_INVOKABLE bool revealLogFile()
+    {
+        ++m_reveal_log_file_calls;
+        Q_EMIT revealLogFileCallsChanged();
+        const QString next = m_open_result ? QString{} : m_pending_error;
+        if (m_open_error != next) {
+            m_open_error = next;
+            Q_EMIT openErrorChanged();
+        }
+        return m_open_result;
+    }
     Q_INVOKABLE void setOpenLogFileResult(bool ok, const QString& error)
     {
         m_open_result = ok;
@@ -7252,11 +7279,15 @@ public:
         m_next_old_row = count;
         m_load_more_calls = 0;
         m_open_log_file_calls = 0;
+        m_share_log_file_calls = 0;
+        m_reveal_log_file_calls = 0;
         Q_EMIT countChanged();
         Q_EMIT filterChanged();
         Q_EMIT warningsAndErrorsOnlyChanged();
         Q_EMIT loadMoreCallsChanged();
         Q_EMIT openLogFileCallsChanged();
+        Q_EMIT shareLogFileCallsChanged();
+        Q_EMIT revealLogFileCallsChanged();
         setHasMoreLinesForTest(has_more_lines);
     }
 
@@ -7376,10 +7407,13 @@ Q_SIGNALS:
     void openErrorChanged();
     void logAvailableChanged();
     void fileLoggingEnabledChanged();
+    void fileActionCapabilitiesChanged();
     void newLinesAdded(int count);
     void countChanged();
     void loadMoreCallsChanged();
     void openLogFileCallsChanged();
+    void shareLogFileCallsChanged();
+    void revealLogFileCallsChanged();
     void recentLogTextChanged();
 
 private:
@@ -7407,6 +7441,11 @@ private:
     QList<Row> m_rows;
     int m_load_more_calls{0};
     int m_open_log_file_calls{0};
+    int m_share_log_file_calls{0};
+    int m_reveal_log_file_calls{0};
+    bool m_can_open_log_file{true};
+    bool m_can_share_log_file{false};
+    bool m_can_reveal_log_file{false};
     QString m_recent_log_text{QStringLiteral("2026-01-01T00:00:00Z Error: test log line")};
     int m_next_new_row{0};
     int m_next_old_row{0};

@@ -190,6 +190,7 @@ add_executable(bitcoinqml_qmltests
   ${CMAKE_CURRENT_SOURCE_DIR}/../qml/paymenturihandler.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../qml/qmlcachepolicy.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../qml/qrimageprovider.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../qml/platform/file_actions_desktop.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../qml/urlopener.h
   ${QMLTESTS_QRC_CPP}
 )

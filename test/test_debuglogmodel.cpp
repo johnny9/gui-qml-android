@@ -88,6 +88,7 @@ private Q_SLOTS:
     void openMissingFileIsLeftToTheReader();
     void logAvailableTracksReadFailures();
     void fileLoggingOff_readsNothingAndSaysWhy();
+    void fileActionCapabilitiesAndShareRevealErrors();
     void coalescedRefresh_runsSingleTrailingRead();
     void coalescedRefresh_preservesFullReloadPriority();
     void stopDuringMultiChunkRead_observesCancellationSkipsRemainingChunksAndDeliversNoResult();
@@ -1163,6 +1164,42 @@ void DebugLogModelTests::recentLogText_returnsTailWhileInactiveAndRespectsFileLo
 
     DebugLogModel disabled_model(executor, fs::PathFromString(path.toStdString()), m_url_opener, /*log_to_file=*/false);
     QVERIFY(disabled_model.recentLogText(5).isEmpty());
+}
+
+void DebugLogModelTests::fileActionCapabilitiesAndShareRevealErrors()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("debug.log"));
+    QVERIFY(WriteBytes(path, NumberedRecords(0, 2)));
+
+    execution::ThreadPool test_pool;
+    FakeUrlOpener opener;
+    opener.setCapabilities({.can_open = false, .can_share = true, .can_reveal = true});
+    DebugLogModel model(test_pool, fs::PathFromString(path.toStdString()), opener);
+
+    QVERIFY(!model.canOpenLogFile());
+    QVERIFY(model.canShareLogFile());
+    QVERIFY(model.canRevealLogFile());
+
+    opener.setShareResult(false);
+    QVERIFY(!model.shareLogFile());
+    QCOMPARE(opener.sharedFiles().size(), 1);
+    QCOMPARE(opener.sharedFiles().first().path, path);
+    QCOMPARE(model.openError(), QStringLiteral("Could not share debug log file."));
+
+    opener.setShareResult(true);
+    QVERIFY(model.shareLogFile());
+    QVERIFY(model.openError().isEmpty());
+
+    opener.setRevealResult(false);
+    QVERIFY(!model.revealLogFile());
+    QCOMPARE(opener.revealedPaths(), QStringList{path});
+    QCOMPARE(model.openError(), QStringLiteral("Could not reveal debug log file."));
+
+    opener.setRevealResult(true);
+    QVERIFY(model.revealLogFile());
+    QVERIFY(model.openError().isEmpty());
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN

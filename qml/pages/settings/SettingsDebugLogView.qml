@@ -178,13 +178,32 @@ SettingsPage {
                 }
 
                 ContextMenuButton {
+                    objectName: "debugLogShareFileButton"
+                    visible: ApplicationModels.debugLogModel.canShareLogFile
+                    enabled: ApplicationModels.debugLogModel.logAvailable
+                    text: qsTr("Share debug.log")
+                    iconSource: "image://images/export"
+                    onTriggered: ApplicationModels.debugLogModel.shareLogFile()
+                }
+
+                ContextMenuButton {
                     objectName: "debugLogOpenFileButton"
+                    visible: ApplicationModels.debugLogModel.canOpenLogFile
                     // Nothing to hand to another application while the log cannot
                     // be read.
                     enabled: ApplicationModels.debugLogModel.logAvailable
-                    text: Qt.platform.os === "android" ? qsTr("Share debug.log") : qsTr("Open debug.log")
+                    text: qsTr("Open debug.log")
                     iconSource: "image://images/export"
                     onTriggered: ApplicationModels.debugLogModel.openLogFile()
+                }
+
+                ContextMenuButton {
+                    objectName: "debugLogRevealFileButton"
+                    visible: ApplicationModels.debugLogModel.canRevealLogFile
+                    enabled: ApplicationModels.debugLogModel.logAvailable
+                    text: qsTr("Reveal debug.log")
+                    iconSource: "image://images/export"
+                    onTriggered: ApplicationModels.debugLogModel.revealLogFile()
                 }
             }
         }

@@ -195,6 +195,21 @@ void DebugLogModel::loadMore()
     refresh(true);
 }
 
+bool DebugLogModel::canOpenLogFile() const
+{
+    return m_url_opener.fileActionCapabilities().can_open;
+}
+
+bool DebugLogModel::canShareLogFile() const
+{
+    return m_url_opener.fileActionCapabilities().can_share;
+}
+
+bool DebugLogModel::canRevealLogFile() const
+{
+    return m_url_opener.fileActionCapabilities().can_reveal;
+}
+
 bool DebugLogModel::openLogFile()
 {
     const QString path_str = QString::fromStdString(m_log_path.utf8string());
@@ -204,15 +219,45 @@ bool DebugLogModel::openLogFile()
     // because the method is invokable from QML at any time. With file logging
     // off, a file at the path is stale and must not be handed out either.
     if (!m_log_to_file || !fs::exists(m_log_path)) return false;
+    const bool ok = m_url_opener.openLocalPath(path_str);
+    if (!ok) {
+        m_external_open_error = tr("Could not open debug log file. "
+                                   "No application is associated with this file type.");
+        Q_EMIT openErrorChanged();
+        return false;
+    }
+    if (!m_external_open_error.isEmpty()) {
+        m_external_open_error.clear();
+        Q_EMIT openErrorChanged();
+    }
+    return true;
+}
+
+bool DebugLogModel::shareLogFile()
+{
+    const QString path_str = QString::fromStdString(m_log_path.utf8string());
+    if (!m_log_to_file || !fs::exists(m_log_path)) return false;
     const bool ok = m_url_opener.shareLocalFile(
         path_str, QStringLiteral("text/plain"), tr("Share debug.log"));
     if (!ok) {
-#ifdef __ANDROID__
         m_external_open_error = tr("Could not share debug log file.");
-#else
-        m_external_open_error = tr("Could not open debug log file. "
-                                   "No application is associated with this file type.");
-#endif
+        Q_EMIT openErrorChanged();
+        return false;
+    }
+    if (!m_external_open_error.isEmpty()) {
+        m_external_open_error.clear();
+        Q_EMIT openErrorChanged();
+    }
+    return true;
+}
+
+bool DebugLogModel::revealLogFile()
+{
+    const QString path_str = QString::fromStdString(m_log_path.utf8string());
+    if (!m_log_to_file || !fs::exists(m_log_path)) return false;
+    const bool ok = m_url_opener.revealLocalFile(path_str);
+    if (!ok) {
+        m_external_open_error = tr("Could not reveal debug log file.");
         Q_EMIT openErrorChanged();
         return false;
     }

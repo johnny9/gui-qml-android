@@ -5,14 +5,12 @@
 #ifndef BITCOIN_QML_URLOPENER_H
 #define BITCOIN_QML_URLOPENER_H
 
+#include <qml/platform/file_actions.h>
+
 #include <QDesktopServices>
 #include <QObject>
 #include <QString>
 #include <QUrl>
-
-#ifdef __ANDROID__
-#include <QJniObject>
-#endif
 
 //! Hands an external URL or local path to the operating system's default handler.
 //!
@@ -52,6 +50,12 @@ public:
         return openExternal(parsed);
     }
 
+    //! Returns the platform's supported local file action capabilities.
+    virtual qml::platform::FileActionCapabilities fileActionCapabilities() const
+    {
+        return qml::platform::DefaultFileActionCapabilities();
+    }
+
     //! Hands a local file or directory path to the OS handler.
     //! Intentionally not Q_INVOKABLE: only C++ callers with validated paths
     //! may open local files or directories.
@@ -61,14 +65,22 @@ public:
         return openExternal(QUrl::fromLocalFile(path));
     }
 
-    //! Shares a local file via the platform share sheet on Android, or falls
-    //! back to openLocalPath() on desktop. Intentionally not Q_INVOKABLE.
+    //! Shares a local file via the platform share sheet when supported.
+    //! Intentionally not Q_INVOKABLE.
     bool shareLocalFile(const QString& path,
                         const QString& mime_type = QStringLiteral("text/plain"),
                         const QString& title = {}) const
     {
         if (path.isEmpty()) return false;
         return shareExternal(path, mime_type, title);
+    }
+
+    //! Reveals a local file in the platform file manager when supported.
+    //! Intentionally not Q_INVOKABLE.
+    bool revealLocalFile(const QString& path) const
+    {
+        if (path.isEmpty()) return false;
+        return revealExternal(path);
     }
 
 protected:
@@ -79,20 +91,12 @@ protected:
 
     virtual bool shareExternal(const QString& path, const QString& mime_type, const QString& title) const
     {
-#ifdef __ANDROID__
-        const jboolean ok = QJniObject::callStaticMethod<jboolean>(
-            "io/github/johnny9/bitcoincore/BitcoinQtActivity",
-            "shareFile",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
-            QJniObject::fromString(path).object<jstring>(),
-            QJniObject::fromString(mime_type).object<jstring>(),
-            QJniObject::fromString(title).object<jstring>());
-        return ok != JNI_FALSE;
-#else
-        Q_UNUSED(mime_type);
-        Q_UNUSED(title);
-        return openLocalPath(path);
-#endif
+        return qml::platform::ShareLocalFile(path, mime_type, title).ok;
+    }
+
+    virtual bool revealExternal(const QString& path) const
+    {
+        return qml::platform::RevealLocalFile(path).ok;
     }
 };
 

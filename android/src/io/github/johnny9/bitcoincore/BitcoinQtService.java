@@ -77,7 +77,8 @@ public class BitcoinQtService extends Service
             notificationBuilder = createLegacyNotificationBuilder();
         }
         notificationBuilder
-                .setSmallIcon(R.drawable.bitcoin)
+                .setSmallIcon(R.drawable.ic_stat_bitcoin)
+                .setColor(0xFFF7931A)
                 .setContentTitle("Running Bitcoin Core (johnny9)")
                 .setOngoing(true)
                 .setContentIntent(pendingIntent)

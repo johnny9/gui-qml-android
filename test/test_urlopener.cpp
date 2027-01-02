@@ -23,7 +23,7 @@ private Q_SLOTS:
     void openLocalPathEncodesAndForwardsLocalFile();
     void openLocalPathRejectsEmptyPathAndPropagatesFailure();
     void openLocalPathIsNotInvokableFromQml();
-    void shareLocalFileFallsBackOnDesktopAndIsNotInvokable();
+    void shareAndRevealDelegateAndAreNotInvokable();
 };
 
 void UrlOpenerTests::openUrlAllowsHttpAndHttps_data()
@@ -137,24 +137,38 @@ void UrlOpenerTests::openLocalPathIsNotInvokableFromQml()
     QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("openLocalPath(QString)"), -1);
 }
 
-void UrlOpenerTests::shareLocalFileFallsBackOnDesktopAndIsNotInvokable()
+void UrlOpenerTests::shareAndRevealDelegateAndAreNotInvokable()
 {
     QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("shareLocalFile(QString,QString,QString)"), -1);
     QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("shareLocalFile(QString)"), -1);
+    QCOMPARE(UrlOpener::staticMetaObject.indexOfMethod("revealLocalFile(QString)"), -1);
 
     FakeUrlOpener opener;
+    const auto caps = opener.fileActionCapabilities();
+    QVERIFY(caps.can_open);
+    QVERIFY(!caps.can_share);
+    QVERIFY(!caps.can_reveal);
+
     QVERIFY(!opener.shareLocalFile(QString()));
-    QVERIFY(opener.openedUrls().isEmpty());
+    QVERIFY(!opener.revealLocalFile(QString()));
+    QVERIFY(opener.sharedFiles().isEmpty());
+    QVERIFY(opener.revealedPaths().isEmpty());
 
     const QString path = QStringLiteral("/home/alice/debug.log");
     QVERIFY(opener.shareLocalFile(path, QStringLiteral("text/plain"), QStringLiteral("Share debug.log")));
-    QCOMPARE(opener.openedUrls().size(), 1);
-    QVERIFY(opener.lastOpenedUrl().isLocalFile());
-    QCOMPARE(opener.lastOpenedUrl().toLocalFile(), path);
+    QCOMPARE(opener.sharedFiles().size(), 1);
+    QCOMPARE(opener.sharedFiles().first().path, path);
+    QCOMPARE(opener.sharedFiles().first().mime_type, QStringLiteral("text/plain"));
+    QCOMPARE(opener.sharedFiles().first().title, QStringLiteral("Share debug.log"));
+    QVERIFY(opener.openedUrls().isEmpty());
 
-    opener.setOpenResult(false);
+    QVERIFY(opener.revealLocalFile(path));
+    QCOMPARE(opener.revealedPaths(), QStringList{path});
+
+    opener.setShareResult(false);
+    opener.setRevealResult(false);
     QVERIFY(!opener.shareLocalFile(path));
-    QCOMPARE(opener.openedUrls().size(), 2);
+    QVERIFY(!opener.revealLocalFile(path));
 }
 
 #ifdef BITCOINQML_NO_TEST_MAIN
